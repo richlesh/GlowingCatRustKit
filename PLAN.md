@@ -252,8 +252,8 @@ fn main() {
 
 ```toml
 [workspace.dependencies]
-glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.2.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.2.0" }
+glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
 ```
 
 - A git tag pins each app to a known kit version; apps upgrade when ready.
@@ -437,3 +437,18 @@ phases 3 and 7 save the most lines.
   License Key… open their dialogs. The bundled app's menu bar couldn't be
   read through accessibility, but neither could the installed 1.0.0's, so
   that predates the kit. TagTiger's launcher wasn't tried in a bundle.
+
+**Phase 6 done (2026-12-22), released as 2.3.0.**
+
+- `license_salt_file` and `windows_resources` join `compile_slint` in the
+  build crate; each app's `build.rs` is now three calls instead of ~100 lines,
+  and the apps no longer depend on `embed-resource` themselves.
+- `windows_resources` checks the target OS (`CARGO_CFG_TARGET_OS`) rather
+  than the host, and reads the app's own version and package name at build
+  time.
+- Checked: unit tests for the salt file (written once, never overwritten,
+  quotes escaped, placeholder) and for the version resource text; a copy of
+  CompareCaracal without `license.rs` builds with and without `LICENSE_SALT`
+  and gets the right salt file. The Windows icon and version info are only
+  exercised by the Windows CI builds; I did not look at a built `.exe`'s
+  properties.

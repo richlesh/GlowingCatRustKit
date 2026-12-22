@@ -6,7 +6,7 @@ SpaceServal, TagTiger), so a fix is made once instead of once per app.
 | Crate | Use |
 |---|---|
 | `glowingcat-rust-kit` | Settings file, license check and donation-splash counter, theme and font size, OS accent colors, the user's Highlight color, links, the macOS menu bar and launcher shim; plus the Slint theme, the About, Splash, License and Settings dialogs, and the color editor in `kit/ui` |
-| `glowingcat-rust-kit-build` | For an app's `build.rs`: compiles its Slint UI with the kit's Slint library (`@glowingcat/…`) |
+| `glowingcat-rust-kit-build` | For an app's `build.rs`: compiles its Slint UI with the kit's Slint library (`@glowingcat/…`), writes the license-salt file, and embeds the Windows icon and version info |
 | `glowingcat-template` | A minimal app using the kit, and the kit's UI test bed |
 
 See [PLAN.md](PLAN.md) for the full plan and [CHANGELOG.md](CHANGELOG.md) for
@@ -17,8 +17,8 @@ what each version changes for the apps.
 ```toml
 # Cargo.toml (workspace)
 [workspace.dependencies]
-glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.2.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.2.0" }
+glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
 ```
 
 ```rust
@@ -44,6 +44,8 @@ In `build.rs`:
 
 ```rust
 glowingcat_rust_kit_build::compile_slint("ui/app.slint");
+glowingcat_rust_kit_build::license_salt_file("src/license.rs");
+glowingcat_rust_kit_build::windows_resources("SpaceServal", "src/resources/app_icon.ico");
 ```
 
 In the app's Slint:

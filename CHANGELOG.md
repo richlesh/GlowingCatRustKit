@@ -2,6 +2,20 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.3.0 (2026-12-22)
+
+Phase 6 of `PLAN.md`: the `build.rs` helpers.
+
+- `license_salt_file(path)`: writes the git-ignored license-salt file from
+  `LICENSE_SALT` (or a placeholder) when it is missing; never overwrites one.
+- `windows_resources(product_name, icon)`: on Windows builds, embeds the icon
+  and version info (name, version, `<package>.exe`) in the executable. It
+  checks the target, not the host, and does nothing elsewhere.
+
+Nothing to change to upgrade. To adopt: an app's `build.rs` becomes three
+calls (`compile_slint`, `license_salt_file`, `windows_resources`), and its
+`embed-resource` build dependency can go.
+
 ## 2.2.0 (2026-12-22)
 
 Phase 5 of `PLAN.md`: the macOS menu bar and launcher.

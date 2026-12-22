@@ -10,3 +10,11 @@ repository.workspace = true
 
 [dependencies]
 slint-build = "1.18"
+
+# Windows resource compiler for the icon and version info (build scripts run
+# on the host, so this is only needed when building on Windows).
+[target.'cfg(windows)'.dependencies]
+embed-resource = "3"
+
+[dev-dependencies]
+tempfile = "3"
