@@ -252,8 +252,8 @@ fn main() {
 
 ```toml
 [workspace.dependencies]
-glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "1.0.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "1.0.0" }
+glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.0.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.0.0" }
 ```
 
 - A git tag pins each app to a known kit version; apps upgrade when ready.
@@ -372,3 +372,25 @@ phases 3 and 7 save the most lines.
   currently depend on it by local path (`../GlowingCatRustKit/kit`), which CI
   can't see. Next: create the repo, tag `1.0.0`, switch the apps to the git
   dependency (§5).
+
+**Phase 3 done (2026-12-22), released as 2.0.0.**
+
+- Decision: the dialogs are shared as Slint components with properties
+  (`AboutDialog`, `SplashDialog`, `LicenseDialog`, `SettingsDialog`) instead of
+  a `Kit` global and a `wire_dialogs!` macro (§4.5–4.6). The three apps
+  already used the same property and callback names, so each app keeps its
+  short Rust wiring unchanged and only the markup moved. That avoids hiding
+  the wiring in a macro and needed no Rust changes in SpaceServal or TagTiger.
+- `Theme` moved into the kit with an optional user highlight;
+  CompareCaracal's comparison colors moved to its own `CompareColors` global.
+- Removed from each app: the four dialog blocks and the local `Theme`,
+  `Hyperlink`, `DialogScrim` and (CompareCaracal, SpaceServal) `ClipField`.
+  TagTiger's license fields now use the kit's `ClipField` instead of
+  `LineEdit`.
+- Checked: template tests for every dialog; all app tests (CompareCaracal 150
+  UI tests); clippy on Rust 1.100; side-by-side screenshots of the Settings and
+  About dialogs in CompareCaracal, the Splash, About and Settings dialogs in
+  SpaceServal, and About and Settings in TagTiger look as before. TagTiger's
+  License dialog was only covered by the template tests (it is not reachable
+  from the menu bar), and SpaceServal's dialog buttons are not exposed to
+  accessibility (also true before the kit).

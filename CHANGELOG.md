@@ -2,6 +2,29 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.0.0 (2026-12-22)
+
+Phase 3 of `PLAN.md`: the shared Slint theme and dialogs.
+
+- `ui/theme.slint` (`@glowingcat/theme.slint`): the `Theme` global,
+  `Hyperlink`, `DialogScrim` and `ClipField`. `Theme.highlight` follows the OS
+  colors (`has-sys-colors`, `sys-highlight`, …) unless the app sets
+  `has-user-highlight` with `user-highlight` and `user-highlight-text`.
+- `ui/dialogs.slint` (`@glowingcat/dialogs.slint`): `AboutDialog`,
+  `SplashDialog`, `LicenseDialog` and `SettingsDialog`. The app passes its
+  name, links, icon and version; the Settings dialog shows the app's own rows
+  as its children.
+- `glowingcat-rust-kit-build::compile_slint` registers the library.
+- Removed the Phase 0 prototype (`Kit` global, `KitDialogs`, `wire_kit!`,
+  `AppInfo`); no app used them.
+
+To adopt: replace the app's `Theme`, `Hyperlink`, `DialogScrim` and
+`ClipField` with an import of `@glowingcat/theme.slint` plus
+`export { Theme }`, replace its four dialog blocks with the kit's
+components, and compile with `glowingcat_rust_kit_build::compile_slint`.
+App-specific theme colors belong in a global of the app's own (CompareCaracal
+uses `CompareColors`).
+
 ## 1.0.0 (2026-12-22)
 
 First version: Phases 0–2 of `PLAN.md`.

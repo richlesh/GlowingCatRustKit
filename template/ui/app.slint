@@ -1,18 +1,88 @@
-import { Kit, KitDialogs } from "@glowingcat/kit.slint";
-import { Button, VerticalBox } from "std-widgets.slint";
+import { Button, VerticalBox, Palette } from "std-widgets.slint";
+import { Theme } from "@glowingcat/theme.slint";
+import { AboutDialog, SplashDialog, LicenseDialog, SettingsDialog } from "@glowingcat/dialogs.slint";
 
-// Re-export the kit's global so Rust (and wire_kit!) can reach it.
-export { Kit }
+// Re-export the kit's Theme so Rust can push the OS colors into it.
+export { Theme }
 
 export component MainWindow inherits Window {
-    title: Kit.app-name;
-    preferred-width: 520px;
-    preferred-height: 340px;
+    title: "Template";
+    preferred-width: 640px;
+    preferred-height: 520px;
+    background: Theme.window-bg;
+
+    in property <string> app-version;
+    in property <image> app-icon;
+    in-out property <bool> theme-dark: true;
+    init => {
+        Theme.dark = root.theme-dark;
+        Palette.color-scheme = root.theme-dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    changed theme-dark => {
+        Theme.dark = root.theme-dark;
+        Palette.color-scheme = root.theme-dark ? ColorScheme.dark : ColorScheme.light;
+    }
+
+    in-out property <bool> show-about;
+    in-out property <bool> show-splash;
+    in-out property <bool> show-license;
+    in-out property <bool> show-settings;
+    in property <bool> licensed;
+    in-out property <string> license-email;
+    in-out property <string> license-key;
+    in property <bool> license-valid;
+    in-out property <int> settings-theme-index;
+    in-out property <int> settings-font-index;
+    in-out property <string> settings-greeting;
+    callback license-key-edited();
+    callback license-save();
+    callback settings-save();
+    callback open-url(string);
+
     VerticalBox {
         alignment: center;
-        Text { text: "A Glowing Cat app"; horizontal-alignment: center; }
-        Button { text: "About"; clicked => { Kit.show-about = true; } }
+        Text { text: "A Glowing Cat app"; color: Theme.text; horizontal-alignment: center; }
+        Button { text: "About"; clicked => { root.show-about = true; } }
+        Button { text: "Show Splash"; clicked => { root.show-splash = true; } }
+        Button { text: "Enter License"; clicked => { root.show-license = true; } }
+        Button { text: "Open Settings"; clicked => { root.show-settings = true; } }
     }
-    // Last, so its dialogs draw over everything else.
-    KitDialogs { width: root.width; height: root.height; }
+
+    if root.show-about: AboutDialog {
+        app-name: "Template";
+        version: root.app-version;
+        icon: root.app-icon;
+        website: "https://glowingcat.com";
+        issues: "https://github.com/richlesh/GlowingCatRustKit/issues";
+        licensed: root.licensed;
+        ok => { root.show-about = false; }
+        open-url(u) => { root.open-url(u); }
+    }
+    if root.show-splash: SplashDialog {
+        app-name: "Template";
+        version: root.app-version;
+        icon: root.app-icon;
+        website: "https://glowingcat.com";
+        ok => { root.show-splash = false; }
+        open-url(u) => { root.open-url(u); }
+    }
+    if root.show-license: LicenseDialog {
+        email <=> root.license-email;
+        key <=> root.license-key;
+        valid: root.license-valid;
+        website: "https://glowingcat.com";
+        key-edited => { root.license-key-edited(); }
+        save => { root.license-save(); }
+        cancel => { root.show-license = false; }
+        open-url(u) => { root.open-url(u); }
+    }
+    if root.show-settings: SettingsDialog {
+        theme-index <=> root.settings-theme-index;
+        font-index <=> root.settings-font-index;
+        theme-changed(i) => { root.theme-dark = i == 1; }
+        save => { root.settings-save(); }
+        cancel => { root.show-settings = false; }
+        // An app's own row, shown between Font Size and the buttons.
+        Text { text: "Greeting: " + root.settings-greeting; color: Theme.text; }
+    }
 }

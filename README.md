@@ -5,7 +5,7 @@ SpaceServal, TagTiger), so a fix is made once instead of once per app.
 
 | Crate | Use |
 |---|---|
-| `glowingcat-rust-kit` | Settings file, license check and donation-splash counter, theme and font size, OS accent colors, links, Slint dialog glue |
+| `glowingcat-rust-kit` | Settings file, license check and donation-splash counter, theme and font size, OS accent colors, links; plus the Slint theme and the About, Splash, License and Settings dialogs in `kit/ui` |
 | `glowingcat-rust-kit-build` | For an app's `build.rs`: compiles its Slint UI with the kit's Slint library (`@glowingcat/…`) |
 | `glowingcat-template` | A minimal app using the kit, and the kit's UI test bed |
 
@@ -17,8 +17,8 @@ what each version changes for the apps.
 ```toml
 # Cargo.toml (workspace)
 [workspace.dependencies]
-glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "1.0.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "1.0.0" }
+glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.0.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.0.0" }
 ```
 
 ```rust
@@ -39,6 +39,22 @@ pub type Settings = kit::Settings<Prefs>;
 ```
 
 Every field of the app's settings type needs a serde default.
+
+In `build.rs`:
+
+```rust
+glowingcat_rust_kit_build::compile_slint("ui/app.slint");
+```
+
+In the app's Slint:
+
+```slint
+import { Theme, Hyperlink, DialogScrim, ClipField } from "@glowingcat/theme.slint";
+import { AboutDialog, SplashDialog, LicenseDialog, SettingsDialog } from "@glowingcat/dialogs.slint";
+export { Theme }
+```
+
+See `template/ui/app.slint` for the dialogs in use.
 
 To work on the kit and an app together, point the app at a local checkout
 in an uncommitted `.cargo/config.toml` (see PLAN.md §5).

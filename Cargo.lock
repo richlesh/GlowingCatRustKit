@@ -1555,7 +1555,7 @@ dependencies = [
 
 [[package]]
 name = "glowingcat-rust-kit"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "dirs",
  "hmac",
@@ -1570,14 +1570,14 @@ dependencies = [
 
 [[package]]
 name = "glowingcat-rust-kit-build"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "slint-build",
 ]
 
 [[package]]
 name = "glowingcat-template"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "glowingcat-rust-kit",
  "glowingcat-rust-kit-build",
