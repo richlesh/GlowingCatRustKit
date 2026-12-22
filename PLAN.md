@@ -485,7 +485,7 @@ phases 3 and 7 save the most lines.
   `packaging/Info-extra.plist`, and its CLI keeps its `MacOS/tagtiger-cli`
   path through `macos_cli`.
 - `rust-app-ci.yml` and `rust-app-release.yml` replace the apps' workflows
-  (64 and 468 lines each, now 13 and 37). The release workflow takes the
+  (64 and 468 lines each, now 13 and 34). The release workflow takes the
   packaging scripts from the kit commit in the app's `Cargo.lock`, and has a
   dry-run mode (build, sign, package; no commit, tag or release).
 - The `.iss`, `.desktop` and deb/rpm tables stay in the apps (see §4.9).
