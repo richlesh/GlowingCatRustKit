@@ -2,6 +2,20 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.6.0 (2026-12-22)
+
+Phase 8 of `PLAN.md` (the Glowing Cat Installer adopts the kit).
+
+- `menu_macos::app_menu(app_name, quit, with_settings)`: just the app menu,
+  for an app that builds the rest of its menu bar itself and may have no
+  Settings (the installer). `standard` and `standard_parts` are unchanged.
+- `browser::open` on Windows no longer flashes a console window
+  (`CREATE_NO_WINDOW`), and refuses addresses containing `cmd` operators
+  (`& | < > ^ % "`), which `cmd /C start` would otherwise act on. None of the
+  apps' links contain them.
+
+Nothing to change to upgrade.
+
 ## 2.5.0 (2026-12-22)
 
 Phase 7 of `PLAN.md`: packaging and workflows.

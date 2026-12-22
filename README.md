@@ -19,8 +19,8 @@ what each version changes for the apps.
 ```toml
 # Cargo.toml (workspace)
 [workspace.dependencies]
-glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.5.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.5.0" }
+glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.6.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.6.0" }
 ```
 
 ```rust
@@ -82,14 +82,14 @@ dependency:
 # .github/workflows/ci.yml
 jobs:
   test:
-    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-ci.yml@2.5.0
+    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-ci.yml@2.6.0
     secrets: inherit
 
 # .github/workflows/release.yml (dispatched with a version, or on a tag push)
 jobs:
   release:
     permissions: { contents: write, id-token: write }
-    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.5.0
+    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.6.0
     with:
       version: ${{ inputs.version }}
       dry-run: ${{ inputs.dry-run || false }}

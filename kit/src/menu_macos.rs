@@ -106,34 +106,8 @@ pub struct StandardMenu {
 /// so the app's menus go in from position 1.
 pub fn standard_parts(app_name: &str, quit: Quit, with_edit: bool) -> StandardMenu {
     let menu = Menu::new();
-
-    // ---- Application menu: macOS order is About, Settings, then the
-    // standard Services / Hide / Quit block.
-    let app_menu = Submenu::new(app_name, true);
-    let about = MenuItem::with_id(ID_ABOUT, format!("About {app_name}"), true, None);
-    let settings = MenuItem::with_id(ID_SETTINGS, "Settings…", true, cmd(Code::Comma));
-    let app_quit = MenuItem::with_id(ID_QUIT, format!("Quit {app_name}"), true, cmd(Code::KeyQ));
-    let system_quit = PredefinedMenuItem::quit(None);
-    let quit_item: &dyn muda::IsMenuItem = match quit {
-        Quit::App => &app_quit,
-        Quit::System => &system_quit,
-    };
-    app_menu
-        .append_items(&[
-            &about,
-            &PredefinedMenuItem::separator(),
-            &settings,
-            &PredefinedMenuItem::separator(),
-            &PredefinedMenuItem::services(None),
-            &PredefinedMenuItem::separator(),
-            &PredefinedMenuItem::hide(None),
-            &PredefinedMenuItem::hide_others(None),
-            &PredefinedMenuItem::show_all(None),
-            &PredefinedMenuItem::separator(),
-            quit_item,
-        ])
-        .expect("build the app menu");
-    menu.append(&app_menu).expect("add the app menu");
+    menu.append(&app_menu(app_name, quit, true))
+        .expect("add the app menu");
 
     // ---- Edit: Undo and Redo stay predefined.
     if with_edit {
@@ -151,6 +125,43 @@ pub fn standard_parts(app_name: &str, quit: Quit, with_edit: bool) -> StandardMe
         menu,
         help: help_menu,
     }
+}
+
+/// Just the app menu (About, optionally Settings…, Services, Hide, Quit), for
+/// an app with no settings or license (the Glowing Cat Installer) that builds
+/// the rest of its menu bar itself. Its items map back with [`standard_item`].
+pub fn app_menu(app_name: &str, quit: Quit, with_settings: bool) -> Submenu {
+    // macOS order: About, Settings, then the standard Services / Hide / Quit
+    // block.
+    let app_menu = Submenu::new(app_name, true);
+    let about = MenuItem::with_id(ID_ABOUT, format!("About {app_name}"), true, None);
+    let settings = MenuItem::with_id(ID_SETTINGS, "Settings…", true, cmd(Code::Comma));
+    let app_quit = MenuItem::with_id(ID_QUIT, format!("Quit {app_name}"), true, cmd(Code::KeyQ));
+    let system_quit = PredefinedMenuItem::quit(None);
+    let quit_item: &dyn muda::IsMenuItem = match quit {
+        Quit::App => &app_quit,
+        Quit::System => &system_quit,
+    };
+    app_menu
+        .append_items(&[&about, &PredefinedMenuItem::separator()])
+        .expect("build the app menu");
+    if with_settings {
+        app_menu
+            .append_items(&[&settings, &PredefinedMenuItem::separator()])
+            .expect("build the app menu");
+    }
+    app_menu
+        .append_items(&[
+            &PredefinedMenuItem::services(None),
+            &PredefinedMenuItem::separator(),
+            &PredefinedMenuItem::hide(None),
+            &PredefinedMenuItem::hide_others(None),
+            &PredefinedMenuItem::show_all(None),
+            &PredefinedMenuItem::separator(),
+            quit_item,
+        ])
+        .expect("build the app menu");
+    app_menu
 }
 
 fn add_edit_menu(menu: &Menu) {
