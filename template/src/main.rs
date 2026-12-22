@@ -15,6 +15,9 @@ slint::include_modules!();
 pub struct Prefs {
     #[serde(default)]
     pub greeting: String,
+    /// The Highlight color per theme; blank follows the OS.
+    #[serde(default)]
+    pub highlight: kit::highlight::UserHighlight,
 }
 
 /// A real app uses the salt from its git-ignored license.rs.
@@ -23,6 +26,28 @@ const SALT: &str = "template-salt";
 impl kit::AppSettings for Prefs {
     const SLUG: &'static str = "glowingcat-template";
     const LICENSE_SALT: &'static str = SALT;
+    fn sanitize(&mut self) {
+        self.highlight = std::mem::take(&mut self.highlight).sanitized();
+    }
+}
+
+/// Use the user's Highlight color for the theme, or the OS one when blank.
+fn apply_highlight(w: &MainWindow, h: &kit::highlight::UserHighlight, dark: bool) {
+    let theme = w.global::<Theme>();
+    match h.color(dark) {
+        Some(rgb) => {
+            let col = |[r, g, b]: kit::highlight::Rgb| {
+                slint::Brush::SolidColor(slint::Color::from_rgb_u8(r, g, b))
+            };
+            theme.set_user_highlight(col(rgb));
+            theme.set_user_highlight_text(col(kit::highlight::contrast_color(rgb)));
+            theme.set_has_user_highlight(true);
+        }
+        None => theme.set_has_user_highlight(false),
+    }
+    w.set_hl_hex(h.hex(dark).into());
+    let [r, g, b] = h.color(dark).unwrap_or([128, 128, 128]);
+    w.set_hl_color(slint::Color::from_rgb_u8(r, g, b));
 }
 
 pub type Settings = kit::Settings<Prefs>;
@@ -53,7 +78,28 @@ fn build_window(
         w.set_theme_dark(s.theme_is_dark());
         w.set_licensed(s.is_licensed());
         w.set_settings_greeting(s.greeting.clone().into());
+        apply_highlight(&w, &s.highlight, s.theme_is_dark());
     }
+    let presets: Vec<Swatch> = kit::highlight::PRESETS
+        .iter()
+        .map(|h| {
+            let [r, g, b] = kit::highlight::parse_hex(h).unwrap_or([128, 128, 128]);
+            Swatch {
+                color: slint::Color::from_rgb_u8(r, g, b),
+                hex: (*h).into(),
+            }
+        })
+        .collect();
+    w.set_hl_presets(slint::ModelRc::new(slint::VecModel::from(presets)));
+    let (weak, s) = (w.as_weak(), settings.clone());
+    w.on_hl_edited(move |text| {
+        let Some(w) = weak.upgrade() else { return };
+        let dark = w.get_theme_dark();
+        let mut s = s.borrow_mut();
+        if s.highlight.set(dark, text.as_str()) {
+            apply_highlight(&w, &s.highlight, dark);
+        }
+    });
     w.on_open_url(|url| {
         if let Err(e) = kit::browser::open(url.as_str()) {
             eprintln!("could not open {url}: {e}");
@@ -222,6 +268,34 @@ mod tests {
         theme.set_user_highlight(blue.clone());
         theme.set_has_user_highlight(true);
         assert_eq!(theme.get_highlight(), blue);
+    }
+
+    #[test]
+    fn the_highlight_row_sets_the_theme_highlight_and_blank_follows_the_os() {
+        let (w, s) = window();
+        press(&w, "Open Settings");
+        assert!(shown(&w, "Choose Highlight color"), "the swatch button");
+        let theme = w.global::<Theme>();
+        assert!(!theme.get_has_user_highlight());
+        w.invoke_hl_edited("#FFFF00".into());
+        assert!(theme.get_has_user_highlight());
+        let yellow = slint::Brush::SolidColor(slint::Color::from_rgb_u8(255, 255, 0));
+        let black = slint::Brush::SolidColor(slint::Color::from_rgb_u8(0, 0, 0));
+        assert_eq!(theme.get_highlight(), yellow);
+        assert_eq!(theme.get_highlight_text(), black, "readable text on yellow");
+        assert_eq!(s.borrow().highlight.dark, "#FFFF00");
+        assert_eq!(w.get_hl_hex(), "#FFFF00");
+        w.invoke_hl_edited("not a color".into());
+        assert_eq!(
+            s.borrow().highlight.dark,
+            "#FFFF00",
+            "bad text changes nothing"
+        );
+        w.invoke_hl_edited("".into());
+        assert!(
+            !theme.get_has_user_highlight(),
+            "blank goes back to the OS color"
+        );
     }
 
     #[test]

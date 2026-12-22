@@ -252,8 +252,8 @@ fn main() {
 
 ```toml
 [workspace.dependencies]
-glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.0.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.0.0" }
+glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.1.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.1.0" }
 ```
 
 - A git tag pins each app to a known kit version; apps upgrade when ready.
@@ -400,3 +400,20 @@ phases 3 and 7 save the most lines.
   License dialog was only covered by the template tests (it is not reachable
   from the menu bar), and SpaceServal's dialog buttons are not exposed to
   accessibility (also true before the kit).
+
+**Phase 4 done (2026-12-22), released as 2.1.0.**
+
+- The general part of CompareCaracal's `colors.rs` (hex parsing, contrast
+  text, palette presets) and its color-editor row (`HlCell`) moved into the
+  kit. CompareCaracal's seven compare colors stay in the app.
+- SpaceServal and TagTiger gained Settings > Highlight: a color per theme,
+  previewed live, reverted on Cancel, with "Use System Color". Blank (the
+  default) keeps following the OS selection color, so nothing changes until a
+  user picks a color, and the field is not written to the settings file until
+  then.
+- SpaceServal's disk-usage window takes the chosen highlight when it opens.
+- Checked: kit 21 + template 8 tests (including the Highlight row); all app
+  tests; clippy on Rust 1.100; on screen, the Highlight row in both apps
+  loads a stored `#FF8800`. Typing and picking in the row was only tested in
+  the template, since the apps' dialog buttons are not reachable through
+  accessibility.

@@ -1,9 +1,10 @@
 import { Button, VerticalBox, Palette } from "std-widgets.slint";
 import { Theme } from "@glowingcat/theme.slint";
 import { AboutDialog, SplashDialog, LicenseDialog, SettingsDialog } from "@glowingcat/dialogs.slint";
+import { HlRow, Swatch, HlCell } from "@glowingcat/highlight.slint";
 
 // Re-export the kit's Theme so Rust can push the OS colors into it.
-export { Theme }
+export { Theme, HlRow, Swatch }
 
 export component MainWindow inherits Window {
     title: "Template";
@@ -34,6 +35,11 @@ export component MainWindow inherits Window {
     in-out property <int> settings-theme-index;
     in-out property <int> settings-font-index;
     in-out property <string> settings-greeting;
+    // The Highlight row: the color for the theme chosen in the dialog.
+    in property <string> hl-hex;
+    in property <color> hl-color;
+    in property <[Swatch]> hl-presets;
+    callback hl-edited(string);
     callback license-key-edited();
     callback license-save();
     callback settings-save();
@@ -82,7 +88,16 @@ export component MainWindow inherits Window {
         theme-changed(i) => { root.theme-dark = i == 1; }
         save => { root.settings-save(); }
         cancel => { root.show-settings = false; }
-        // An app's own row, shown between Font Size and the buttons.
+        // An app's own rows, shown between Font Size and the buttons.
         Text { text: "Greeting: " + root.settings-greeting; color: Theme.text; }
+        HlCell {
+            label: "Highlight";
+            hex: root.hl-hex;
+            swatch: root.hl-color;
+            placeholder: "System";
+            presets: root.hl-presets;
+            hex-edited(t) => { root.hl-edited(t); }
+            picked(h) => { root.hl-edited(h); }
+        }
     }
 }

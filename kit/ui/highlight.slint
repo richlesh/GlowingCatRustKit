@@ -1,0 +1,91 @@
+// GlowingCatRustKit Slint library: the color editor used in Settings to pick
+// highlight colors. Import with
+//   import { HlRow, Swatch, HlCell } from "@glowingcat/highlight.slint";
+
+import { Theme, ClipField } from "theme.slint";
+
+// One color row of the editor: label, swatch color and hex text.
+export struct HlRow {
+    label: string,
+    color: color,
+    hex: string,
+}
+
+// One entry of the color palette popup.
+export struct Swatch {
+    color: color,
+    hex: string,
+}
+
+// A labelled color: hex field plus a swatch that opens a palette popup.
+export component HlCell inherits HorizontalLayout {
+    in property <string> label;
+    in property <color> swatch;
+    in property <string> hex;
+    // Shown when the hex field is blank (for example "System").
+    in property <string> placeholder;
+    in property <[Swatch]> presets;
+    in property <int> edit-op;
+    in property <int> edit-serial;
+    callback hex-edited(string);
+    callback picked(string);
+    spacing: 8px;
+    Text {
+        horizontal-stretch: 1;
+        text: root.label;
+        vertical-alignment: center;
+        color: Theme.text;
+        overflow: elide;
+    }
+    ClipField {
+        width: 92px;
+        text: root.hex;
+        placeholder-text: root.placeholder;
+        edit-op: root.edit-op;
+        edit-serial: root.edit-serial;
+        edited => { root.hex-edited(self.text); }
+    }
+    Rectangle {
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border-width: 1px;
+        border-color: Theme.border;
+        background: root.swatch;
+        accessible-role: button;
+        accessible-label: "Choose " + root.label + " color";
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { pop.show(); }
+        }
+        pop := PopupWindow {
+            x: parent.width - self.width;
+            y: parent.height + 4px;
+            width: 6 * 30px + 6px;
+            height: 4 * 30px + 6px;
+            Rectangle {
+                background: Theme.card-bg;
+                border-width: 1px;
+                border-color: Theme.border;
+                border-radius: 6px;
+                for p[i] in root.presets: Rectangle {
+                    x: 6px + mod(i, 6) * 30px;
+                    y: 6px + floor(i / 6) * 30px;
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 4px;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    background: p.color;
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.picked(p.hex);
+                            pop.close();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

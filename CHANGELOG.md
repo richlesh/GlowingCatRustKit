@@ -2,6 +2,20 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.1.0 (2026-12-22)
+
+Phase 4 of `PLAN.md`: the Highlight color.
+
+- `highlight`: `parse_hex`, `to_hex`, `contrast_color`, `PRESETS`, and
+  `UserHighlight` (a color per theme; blank follows the OS). `is_unset` lets
+  an app leave the field out of its settings file until a color is chosen.
+- `ui/highlight.slint` (`@glowingcat/highlight.slint`): `HlRow`, `Swatch`
+  and `HlCell`, the color row with a hex field and a palette popup. `HlCell`
+  has a `placeholder` for a blank field (such as "System").
+
+Nothing to change to upgrade. To add the Highlight setting, see the
+template app.
+
 ## 2.0.0 (2026-12-22)
 
 Phase 3 of `PLAN.md`: the shared Slint theme and dialogs.
