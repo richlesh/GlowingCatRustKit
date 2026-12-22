@@ -84,11 +84,10 @@ GlowingCatRustKit/
 │   └── tests/
 ├── kit-build/                 # crate `glowingcat-rust-kit-build` (for build.rs only)
 │   └── src/lib.rs             # salt file, Windows version resource, Slint config
-├── packaging/                 # templates, filled in from app metadata
+├── packaging/                 # filled in from app metadata
+│   ├── meta.py                # reads [package.metadata.glowingcat]
 │   ├── macos_bundle.sh
-│   ├── entitlements.plist
-│   ├── app.desktop.in
-│   └── windows/app.iss
+│   └── entitlements.plist     # default; an app may keep its own
 ├── .github/workflows/
 │   ├── ci.yml                 # the kit's own CI
 │   ├── rust-app-ci.yml        # reusable: fmt, clippy, tests on 3 OSes
@@ -230,15 +229,18 @@ fn main() {
   cli = "comparecaracal"                                      # optional extra binary
   ```
 
-- `macos_bundle.sh`, the `.iss`, `.desktop` and entitlements become templates
-  filled in from that table.
+- `macos_bundle.sh` and the entitlements move into the kit and read that
+  table. The `.iss`, `.desktop` and `cargo deb` / `generate-rpm` tables stay
+  in each app: they differ in substance (TagTiger's installer has GUI/CLI
+  components and file associations; the `.desktop` files have their own
+  categories and MIME types), and the workflow only needs their paths.
 - Each app's `release.yml` shrinks from 468 lines to about 20, calling the
   reusable workflow with `secrets: inherit`:
 
   ```yaml
   jobs:
     release:
-      uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@v1
+      uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.5.0
       with: { version: ${{ inputs.version }} }
       secrets: inherit
   ```
@@ -307,8 +309,9 @@ phases 3 and 7 save the most lines.
 - Semantic versions with git tags without a `v` (`1.0.0`, like the apps'
   release tags). A change that apps must adapt to bumps the major version.
 - A `CHANGELOG.md` saying, for each release, what each app must change.
-- The reusable workflows are tagged too (`@v1`), so a workflow change can't
-  break an app's release by surprise.
+- The reusable workflows are tagged with the kit (`@2.5.0`), so a workflow
+  change can't break an app's release by surprise. An app calls them at the
+  same tag as its kit dependency.
 - Not published to crates.io: the crates are only useful to these apps, and a
   git dependency keeps releases simple.
 

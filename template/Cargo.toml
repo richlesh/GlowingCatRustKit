@@ -20,3 +20,9 @@ glowingcat-rust-kit-build.workspace = true
 [dev-dependencies]
 i-slint-backend-testing = "=1.18.1"
 tempfile = "3"
+
+# Packaging metadata, so the kit's CI can exercise packaging/macos_bundle.sh.
+[package.metadata.glowingcat]
+name = "KitTemplate"
+slug = "glowingcat-template"
+bundle_id = "com.glowingcat.template"

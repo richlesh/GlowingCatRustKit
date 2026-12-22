@@ -1,0 +1,488 @@
+# Reusable release workflow for the Glowing Cat Rust/Slint apps: bump the
+# version, build every platform, sign and package, then publish a GitHub
+# release. Everything app-specific comes from the app's
+# [package.metadata.glowingcat] table (see packaging/meta.py).
+#
+# An app's .github/workflows/release.yml calls it like this:
+#
+#   jobs:
+#     release:
+#       permissions: { contents: write, id-token: write }
+#       uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.5.0
+#       with:
+#         version: ${{ inputs.version }}
+#         dry-run: ${{ inputs.dry-run || false }}
+#       secrets: inherit
+#
+# The packaging scripts are taken from the kit commit the app builds against
+# (its Cargo.lock), so they always match the kit the app uses.
+#
+# Dry run: builds, signs and packages everything at the given version and
+# uploads the artifacts, but commits nothing, creates no tag and publishes no
+# release.
+
+name: Rust app release
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "Release version (X.Y.Z). Empty on a tag push: the tag is used."
+        type: string
+        default: ""
+      dry-run:
+        description: "Build and package only: no version commit, tag or release."
+        type: boolean
+        default: false
+
+env:
+  CARGO_TERM_COLOR: always
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
+jobs:
+  # Read the app's metadata, resolve the version and find the kit commit.
+  meta:
+    name: Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      name: ${{ steps.meta.outputs.name }}
+      slug: ${{ steps.meta.outputs.slug }}
+      package: ${{ steps.meta.outputs.package }}
+      crate_dir: ${{ steps.meta.outputs.crate_dir }}
+      gui_bin: ${{ steps.meta.outputs.gui_bin }}
+      cli: ${{ steps.meta.outputs.cli }}
+      windows_iss: ${{ steps.meta.outputs.windows_iss }}
+      version: ${{ steps.version.outputs.version }}
+      kit_sha: ${{ steps.kit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="$INPUT_VERSION"
+          if [ -z "$VERSION" ] && [ "$REF_TYPE" = "tag" ]; then
+            VERSION="$REF_NAME"
+          fi
+          VERSION="${VERSION#v}"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]]; then
+            echo "::error::Invalid or missing version '$VERSION' (expected X.Y.Z)."
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION"
+
+      - name: Find the kit commit in Cargo.lock
+        id: kit
+        run: |
+          set -euo pipefail
+          SHA="$(grep -m1 -o 'git+https://github.com/richlesh/GlowingCatRustKit[^"]*#[0-9a-f]\{40\}' Cargo.lock | sed 's/.*#//')"
+          if [ -z "$SHA" ]; then
+            echo "::error::Cargo.lock has no GlowingCatRustKit git dependency."
+            exit 1
+          fi
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "Kit commit: $SHA"
+
+      - name: Check out the kit
+        uses: actions/checkout@v5
+        with:
+          repository: richlesh/GlowingCatRustKit
+          ref: ${{ steps.kit.outputs.sha }}
+          path: .glowingcat-kit
+
+      - name: Read [package.metadata.glowingcat]
+        id: meta
+        run: |
+          set -euo pipefail
+          python3 .glowingcat-kit/packaging/meta.py --github | tee -a "$GITHUB_OUTPUT"
+
+  # On a manual (non-dry) release, commit the new version to the default
+  # branch before anything is built, so every platform builds that commit.
+  prepare:
+    name: Bump version
+    needs: meta
+    runs-on: ubuntu-latest
+    outputs:
+      # The commit carrying the bumped version; empty when nothing was
+      # committed (tag push or dry run), so the build uses the current ref.
+      sha: ${{ steps.bump.outputs.sha }}
+    steps:
+      - name: Checkout
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry-run
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Bump workspace version and commit
+        id: bump
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry-run
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+          PACKAGE: ${{ needs.meta.outputs.package }}
+        run: |
+          set -euo pipefail
+          # Rewrite only the first `version = "..."` inside [workspace.package].
+          awk -v ver="$VERSION" '
+            /^[[:space:]]*\[/ { in_wp = ($0 ~ /^[[:space:]]*\[workspace\.package\][[:space:]]*$/) }
+            !done && in_wp && /^[[:space:]]*version[[:space:]]*=/ {
+              print "version = \"" ver "\""; done = 1; next
+            }
+            { print }
+            END { if (!done) { print "NO_VERSION_FOUND" > "/dev/stderr"; exit 3 } }
+          ' Cargo.toml > Cargo.toml.new
+          if ! grep -q "^version = \"$VERSION\"$" Cargo.toml.new; then
+            echo "::error::Could not set [workspace.package] version in Cargo.toml"
+            rm -f Cargo.toml.new
+            exit 1
+          fi
+          mv Cargo.toml.new Cargo.toml
+          grep -nA1 '^\[workspace.package\]' Cargo.toml || true
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- Cargo.toml; then
+            echo "Cargo.toml already at $VERSION; nothing to commit."
+          else
+            cargo update -p "$PACKAGE" --precise "$VERSION" 2>/dev/null || true
+            git add Cargo.toml Cargo.lock 2>/dev/null || git add Cargo.toml
+            git commit -m "Release $VERSION: bump workspace version"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.name }}
+    needs: [meta, prepare]
+    runs-on: ${{ matrix.os }}
+    # Signing secrets as env, so step conditions can tell whether signing is
+    # configured; unset secrets give an unsigned build.
+    env:
+      APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+      AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      # The GUI's license salt; build.rs writes the git-ignored salt file from
+      # it, as the file is absent in CI.
+      LICENSE_SALT: ${{ secrets.LICENSE_SALT }}
+      NAME: ${{ needs.meta.outputs.name }}
+      SLUG: ${{ needs.meta.outputs.slug }}
+      VERSION: ${{ needs.meta.outputs.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux x86-64, built on 22.04 for a low glibc floor.
+          - name: linux-x86_64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            linux_pkg: true
+            cross: false
+          # Linux ARM64, cross-compiled (see the app's Cross.toml).
+          - name: linux-aarch64
+            os: ubuntu-22.04
+            target: aarch64-unknown-linux-gnu
+            linux_pkg: true
+            cross: true
+          # macOS ARM64 only: Intel Macs can run it under Rosetta 2.
+          - name: macos-aarch64
+            os: macos-15
+            target: aarch64-apple-darwin
+            linux_pkg: false
+            cross: false
+          - name: windows-x86_64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            linux_pkg: false
+            cross: false
+          - name: windows-aarch64
+            os: windows-latest
+            target: aarch64-pc-windows-msvc
+            linux_pkg: false
+            cross: false
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.prepare.outputs.sha || github.ref }}
+
+      - name: Check out the kit
+        uses: actions/checkout@v5
+        with:
+          repository: richlesh/GlowingCatRustKit
+          ref: ${{ needs.meta.outputs.kit_sha }}
+          path: .glowingcat-kit
+
+      # With no version commit (tag push or dry run), stamp the version into
+      # Cargo.toml for this build only, so the About box and the packages
+      # carry it. Not committed.
+      - name: Stamp version for this build
+        if: needs.prepare.outputs.sha == ''
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, sys
+          v = os.environ["VERSION"]
+          lines = open("Cargo.toml").read().split("\n")
+          in_wp = done = False
+          for i, line in enumerate(lines):
+              if re.match(r"^\s*\[", line):
+                  in_wp = bool(re.match(r"^\s*\[workspace\.package\]\s*$", line))
+              elif in_wp and not done and re.match(r"^\s*version\s*=", line):
+                  lines[i] = f'version = "{v}"'
+                  done = True
+          if not done:
+              sys.exit("::error::No [workspace.package] version found in Cargo.toml")
+          open("Cargo.toml", "w").write("\n".join(lines))
+          print(f"Set [workspace.package] version to {v}")
+          PY
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+
+      # Import the Developer ID Application certificate into a temporary
+      # keychain for codesigning the .app and .dmg.
+      - name: Import Developer ID certificate (macOS)
+        if: runner.os == 'macOS' && env.APPLE_CERTIFICATE_BASE64 != ''
+        env:
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+        run: |
+          KEYCHAIN_PATH=$RUNNER_TEMP/build.keychain
+          KEYCHAIN_PASSWORD=build-keychain-password
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          echo "$APPLE_CERTIFICATE_BASE64" | base64 --decode -o "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN_PATH" \
+            -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: \
+            -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+      - name: Install Linux build deps (native)
+        if: runner.os == 'Linux' && matrix.cross == false
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libfontconfig-dev \
+            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
+            libgl1-mesa-dev libxkbcommon-dev
+
+      # aarch64 Linux builds with `cross`, in a container whose target-arch GUI
+      # libraries are installed by the app's Cross.toml pre-build hook.
+      - name: Install cross
+        if: matrix.cross == true
+        run: cargo install cross --locked
+
+      - name: Build (native)
+        if: matrix.cross == false
+        run: cargo build --release --target ${{ matrix.target }} --workspace
+
+      - name: Build (cross)
+        if: matrix.cross == true
+        run: cross build --release --target ${{ matrix.target }} --workspace
+
+      # ---- Linux: .deb, .rpm and a tarball of the binaries ----
+      - name: Install packaging tools
+        if: matrix.linux_pkg == true
+        run: |
+          cargo install cargo-deb --locked
+          cargo install cargo-generate-rpm --locked
+
+      - name: Build .deb
+        if: matrix.linux_pkg == true
+        env:
+          PACKAGE: ${{ needs.meta.outputs.package }}
+        run: cargo deb -p "$PACKAGE" --no-build --target ${{ matrix.target }} --output dist/
+
+      - name: Build .rpm
+        if: matrix.linux_pkg == true
+        env:
+          CRATE_DIR: ${{ needs.meta.outputs.crate_dir }}
+        run: |
+          mkdir -p dist
+          cargo generate-rpm -p "$CRATE_DIR" --target ${{ matrix.target }} \
+            --output "dist/$SLUG-${{ matrix.target }}.rpm"
+
+      - name: Archive Linux binaries
+        if: matrix.linux_pkg == true
+        env:
+          GUI_BIN: ${{ needs.meta.outputs.gui_bin }}
+          CLI: ${{ needs.meta.outputs.cli }}
+        run: |
+          cd target/${{ matrix.target }}/release
+          tar czf "$GITHUB_WORKSPACE/dist/$SLUG-${{ matrix.target }}.tar.gz" "$GUI_BIN" ${CLI:+"$CLI"}
+
+      # ---- macOS: signed .app inside a .dmg, then notarized ----
+      # (No loose macOS binaries: Gatekeeper quarantines them.)
+      - name: Package macOS .app + .dmg
+        if: runner.os == 'macOS'
+        env:
+          GLOWINGCAT_SIGN_IDENTITY_NAME: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          GLOWINGCAT_KEYCHAIN: ${{ env.APPLE_CERTIFICATE_BASE64 != '' && format('{0}/build.keychain', runner.temp) || '' }}
+        run: |
+          .glowingcat-kit/packaging/macos_bundle.sh ${{ matrix.target }} dist
+          # Only the .dmg ships; the unpacked bundle would be uploaded as
+          # loose files.
+          rm -rf "dist/$NAME.app"
+
+      - name: Sign DMG + notarize + staple (macOS)
+        if: runner.os == 'macOS' && env.APPLE_CERTIFICATE_BASE64 != ''
+        env:
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH=$RUNNER_TEMP/build.keychain
+          NAME_ONLY="${APPLE_SIGNING_IDENTITY#Developer ID Application: }"
+          IDENTITY="Developer ID Application: ${NAME_ONLY}"
+          DMG="$(ls dist/*.dmg)"
+
+          codesign --force --timestamp --sign "$IDENTITY" \
+            --keychain "$KEYCHAIN_PATH" "$DMG"
+
+          KEY_FILE=$RUNNER_TEMP/AuthKey.p8
+          echo "$APPLE_API_KEY" > "$KEY_FILE"
+          xcrun notarytool submit "$DMG" \
+            --key "$KEY_FILE" \
+            --key-id "$APPLE_API_KEY_ID" \
+            --issuer "$APPLE_API_ISSUER" \
+            --wait | tee notarize_output.txt
+
+          if grep -q "Invalid\|Rejected" notarize_output.txt; then
+            SUBMISSION_ID=$(grep -m1 "id:" notarize_output.txt | awk '{print $2}')
+            xcrun notarytool log "$SUBMISSION_ID" \
+              --key "$KEY_FILE" --key-id "$APPLE_API_KEY_ID" \
+              --issuer "$APPLE_API_ISSUER" || true
+            exit 1
+          fi
+
+          xcrun stapler staple "$DMG"
+          rm -f "$KEY_FILE"
+
+      # ---- Windows: signed executables inside a signed Inno Setup installer ----
+      - name: Azure login (Windows)
+        if: runner.os == 'Windows' && env.AZURE_CLIENT_ID != ''
+        uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Sign executables (Windows)
+        if: runner.os == 'Windows' && env.AZURE_CLIENT_ID != ''
+        uses: azure/trusted-signing-action@v0.5.1
+        with:
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_CERTIFICATE_PROFILE_NAME }}
+          files-folder: target/${{ matrix.target }}/release
+          files-folder-filter: exe
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      # The app's .iss writes <Name>-<arch>-Setup.exe next to itself.
+      - name: Build installer (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          ISS: ${{ needs.meta.outputs.windows_iss }}
+        run: |
+          choco install innosetup --no-progress -y
+          $arch = if ("${{ matrix.target }}" -like "aarch64*") { "arm64" } else { "x64" }
+          $src = "$PWD/target/${{ matrix.target }}/release"
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "/DAppVersion=$env:VERSION" `
+            "/DArch=$arch" `
+            "/DSourceDir=$src" `
+            "$env:ISS"
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $setup = Join-Path (Split-Path $env:ISS) "$env:NAME-$arch-Setup.exe"
+          Copy-Item $setup "dist/"
+
+      - name: Sign installer (Windows)
+        if: runner.os == 'Windows' && env.AZURE_CLIENT_ID != ''
+        uses: azure/trusted-signing-action@v0.5.1
+        with:
+          endpoint: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
+          trusted-signing-account-name: ${{ secrets.AZURE_SIGNING_ACCOUNT_NAME }}
+          certificate-profile-name: ${{ secrets.AZURE_SIGNING_CERTIFICATE_PROFILE_NAME }}
+          files-folder: dist
+          files-folder-filter: exe
+          files-folder-recurse: false
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v5
+        with:
+          name: ${{ needs.meta.outputs.slug }}-${{ matrix.target }}
+          # Finished packages only, never loose files.
+          path: |
+            dist/*.dmg
+            dist/*.tar.gz
+            dist/*.exe
+            dist/*.deb
+            dist/*.rpm
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: [meta, prepare, build]
+    runs-on: ubuntu-latest
+    if: >-
+      !inputs.dry-run &&
+      (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch')
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ needs.prepare.outputs.sha || github.ref }}
+
+      # On manual dispatch, tag the version commit unless the tag exists.
+      - name: Create and push tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ needs.meta.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG already exists locally; not recreating."
+          elif git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists on origin; not recreating."
+          else
+            git tag -a "$TAG" -m "Release $TAG"
+            git push origin "$TAG"
+            echo "Created and pushed tag $TAG."
+          fi
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v5
+        with:
+          path: artifacts
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.meta.outputs.version }}
+          name: ${{ needs.meta.outputs.name }} ${{ needs.meta.outputs.version }}
+          files: artifacts/**/*
+          generate_release_notes: true

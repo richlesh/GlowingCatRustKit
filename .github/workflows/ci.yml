@@ -10,37 +10,60 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
 
 jobs:
+  # The same reusable workflow the apps call, so a change to it is tested here
+  # first. The kit has no license-salt file.
   test:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+    uses: ./.github/workflows/rust-app-ci.yml
+    with:
+      license-file: ""
+
+  packaging-meta:
+    name: Packaging metadata tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: meta.py tests
+        run: python3 -m unittest discover -s packaging -v
+
+  # Bundle the template app with packaging/macos_bundle.sh (ad-hoc signed)
+  # and check the result.
+  packaging-macos:
+    name: macOS bundle
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          targets: aarch64-apple-darwin
 
       - name: Cache cargo
         uses: Swatinem/rust-cache@v2
 
-      - name: Install Linux GUI deps
-        if: runner.os == 'Linux'
+      - name: Build the template
+        run: cargo build --release -p glowingcat-template --target aarch64-apple-darwin
+
+      - name: Bundle
+        env:
+          GLOWINGCAT_CRATE: template
+          GLOWINGCAT_SIGN_IDENTITY: "-"
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential libfontconfig-dev \
-            libx11-dev libxcursor-dev libxrandr-dev libxi-dev \
-            libgl1-mesa-dev libxkbcommon-dev
+          mkdir -p template/src/resources
+          cp /System/Library/CoreServices/CoreTypes.bundle/Contents/Resources/GenericApplicationIcon.icns \
+            template/src/resources/app_icon.icns
+          packaging/macos_bundle.sh aarch64-apple-darwin dist
 
-      - name: Format check
-        run: cargo fmt --all -- --check
-
-      - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
-
-      - name: Test
-        run: cargo test --workspace
+      - name: Check the bundle and the image
+        run: |
+          set -euo pipefail
+          APP=dist/KitTemplate.app
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' $APP/Contents/Info.plist)" = glowingcat-template
+          test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' $APP/Contents/Info.plist)" = com.glowingcat.template
+          test -x $APP/Contents/MacOS/glowingcat-template
+          codesign --verify --deep --strict $APP
+          MNT="$(mktemp -d)"
+          hdiutil attach dist/KitTemplate-aarch64-apple-darwin.dmg -nobrowse -readonly -mountpoint "$MNT"
+          test -d "$MNT/KitTemplate.app"
+          test -L "$MNT/Applications"
+          hdiutil detach "$MNT"

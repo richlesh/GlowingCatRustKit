@@ -2,6 +2,26 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.5.0 (2026-12-22)
+
+Phase 7 of `PLAN.md`: packaging and workflows.
+
+- `[package.metadata.glowingcat]` in the app's GUI crate names the app once
+  (`name`, `slug`, `bundle_id`, optional `cli` and others; see
+  `packaging/meta.py`).
+- `packaging/macos_bundle.sh` builds the `.app` and `.dmg` from that table,
+  with the app's `packaging/entitlements.plist` or the kit's default.
+  Signing reads `GLOWINGCAT_SIGN_IDENTITY`, `GLOWINGCAT_SIGN_IDENTITY_NAME`
+  and `GLOWINGCAT_KEYCHAIN` (the apps' scripts used `<APP>_…` names).
+- Reusable workflows: `rust-app-ci.yml` (fmt, clippy, tests on three OSes)
+  and `rust-app-release.yml` (version bump, five builds, signing,
+  notarization, packages, GitHub release; plus a dry-run mode).
+
+Nothing to change to upgrade. To adopt: add the metadata table, replace
+`ci.yml` and `release.yml` with calls to the kit's workflows at the same tag
+as the kit dependency, and delete `packaging/macos_bundle.sh` (and
+`entitlements.plist`, if it matches the kit's).
+
 ## 2.4.0 (2026-12-22)
 
 - `menu_macos::standard_parts(app_name, quit, with_edit)`: the standard menus

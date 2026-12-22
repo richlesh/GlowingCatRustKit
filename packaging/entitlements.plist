@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Default hardened-runtime entitlements for Glowing Cat apps (used
+         unless the app has its own packaging/entitlements.plist). The apps
+         are native Rust/Slint programs: no JIT, no unsigned plugins and no
+         JVM-style relaxations, so the runtime stays locked down. -->
+
+    <!-- Allow outbound network connections. -->
+    <key>com.apple.security.network.client</key>
+    <true/>
+
+    <!-- Allow reading/writing files the user selects (open/save dialogs). -->
+    <key>com.apple.security.files.user-selected.read-write</key>
+    <true/>
+</dict>
+</plist>
