@@ -2,6 +2,23 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.2.0 (2026-12-22)
+
+Phase 5 of `PLAN.md`: the macOS menu bar and launcher.
+
+- `menu_macos` (macOS only): `standard(app_name, Quit::System | Quit::App)`
+  builds the App menu (About, Settings…, Services, Hide, Quit), Edit (with
+  Cut/Copy/Paste/Select All items the app routes to its text fields) and Help
+  (License Key…). The app inserts its own menus and maps clicks with
+  `standard_item`. Uses muda `=0.19.3`, as Slint 1.18 does.
+- `launch::run(gui_binary)`: the whole macOS launcher shim (collects Open
+  With / Dock files, then execs the GUI). Off macOS it runs the GUI with the
+  same arguments.
+
+Nothing to change to upgrade. To adopt: an app's `launch/src/main.rs` becomes
+`glowingcat_rust_kit::launch::run("<slug>-gui")`, and its menu code calls
+`menu_macos::standard` instead of building the App, Edit and Help menus.
+
 ## 2.1.0 (2026-12-22)
 
 Phase 4 of `PLAN.md`: the Highlight color.

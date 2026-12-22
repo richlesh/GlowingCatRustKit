@@ -18,7 +18,12 @@ sha2 = "0.10"
 # Versions match the apps (and Slint 1.18's winit backend) so each app keeps a
 # single copy of these crates.
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-app-kit = { version = "0.2.2", features = ["NSColor", "NSColorSpace", "NSFont"] }
+objc2 = "0.5.2"
+objc2-foundation = { version = "0.2.2", features = ["NSString", "NSArray", "NSURL", "NSThread"] }
+objc2-app-kit = { version = "0.2.2", features = ["NSColor", "NSColorSpace", "NSFont", "NSApplication", "NSResponder", "NSRunningApplication"] }
+# The menu bar. Pinned to the version Slint 1.18's winit backend uses, so an
+# app has a single muda and its global MenuEvent channel is shared.
+muda = "=0.19.3"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }

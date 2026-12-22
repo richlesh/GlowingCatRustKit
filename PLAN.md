@@ -252,8 +252,8 @@ fn main() {
 
 ```toml
 [workspace.dependencies]
-glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.1.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.1.0" }
+glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.2.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.2.0" }
 ```
 
 - A git tag pins each app to a known kit version; apps upgrade when ready.
@@ -417,3 +417,23 @@ phases 3 and 7 save the most lines.
   loads a stored `#FF8800`. Typing and picking in the row was only tested in
   the template, since the apps' dialog buttons are not reachable through
   accessibility.
+
+**Phase 5 done (2026-12-22), released as 2.2.0.**
+
+- `menu_macos::standard` builds the App, Edit and Help menus;
+  CompareCaracal (its own Quit, so it can refuse during an operation) and
+  SpaceServal (system Quit) insert their own File menus and map clicks with
+  `standard_item`.
+- `launch::run` replaces all three apps' launcher shims (each is now three
+  lines); `browser::open` replaces their link openers.
+- TagTiger's menu is not on the kit yet: it patches Slint's own menu bar
+  through Objective-C (which is also why it reads "About tagtiger-gui")
+  instead of building it with muda, so moving it means rebuilding how its
+  menu bar is made. Left as a separate step.
+- Checked: all tests and clippy; in a built CompareCaracal `.app`, opening
+  two folders with `open -a` (Open With) went through the new launcher and
+  the app compared them. In the debug builds, the CompareCaracal and
+  SpaceServal menu bars have the expected items, and About, Settings… and
+  License Key… open their dialogs. The bundled app's menu bar couldn't be
+  read through accessibility, but neither could the installed 1.0.0's, so
+  that predates the kit. TagTiger's launcher wasn't tried in a bundle.
