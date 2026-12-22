@@ -56,8 +56,9 @@ export { Theme }
 
 See `template/ui/app.slint` for the dialogs in use.
 
-To work on the kit and an app together, point the app at a local checkout
-in an uncommitted `.cargo/config.toml` (see PLAN.md §5).
+To work on the kit and an app together, use a `[patch]` override in a
+`.cargo/config.toml` in the folder above the repos, never in an app repo
+(see PLAN.md §5).
 
 ## Building and testing
 

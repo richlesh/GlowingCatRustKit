@@ -257,14 +257,20 @@ glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustK
 ```
 
 - A git tag pins each app to a known kit version; apps upgrade when ready.
-- For working on the kit and an app together, a local, uncommitted override:
+- For working on the kit and an app together, a local override in the folder
+  that holds the repos (Cargo reads `.cargo/config.toml` from parent folders).
+  Not in the app repos: they already track a `.cargo/config.toml` (static
+  MSVC runtime on Windows), and the override must never be committed.
 
   ```toml
-  # .cargo/config.toml in the app (git-ignored)
+  # "Glowing Cat Projects/.cargo/config.toml" (outside every repo)
   [patch."https://github.com/richlesh/GlowingCatRustKit"]
-  glowingcat-rust-kit = { path = "../GlowingCatRustKit/kit" }
-  glowingcat-rust-kit-build = { path = "../GlowingCatRustKit/kit-build" }
+  glowingcat-rust-kit = { path = "GlowingCatRustKit/kit" }
+  glowingcat-rust-kit-build = { path = "GlowingCatRustKit/kit-build" }
   ```
+
+  While it exists, every app builds against the local kit, and `Cargo.lock`
+  records a path instead of the tag; remove it before committing an app.
 
 - The kit pins the Slint family (`slint`, `slint-build`,
   `i-slint-backend-winit`, `i-slint-backend-testing`) and re-exports `slint`,
