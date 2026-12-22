@@ -474,3 +474,50 @@ phases 3 and 7 save the most lines.
   Tags and Search TMDB switch on), and About and Settings open. Not checked:
   keyboard shortcuts in text fields (not tested by hand), and the Windows
   and Linux menu bars (only built and tested in CI).
+
+**Phase 7 done (2026-12-22), released as 2.5.0.**
+
+- `[package.metadata.glowingcat]` in each app's `gui/Cargo.toml` names the
+  app once; `packaging/meta.py` reads it (with tomllib, or a small reader on
+  macOS's Python 3.9).
+- `packaging/macos_bundle.sh` and the default entitlements replace the three
+  apps' scripts; TagTiger's document types come from its
+  `packaging/Info-extra.plist`, and its CLI keeps its `MacOS/tagtiger-cli`
+  path through `macos_cli`.
+- `rust-app-ci.yml` and `rust-app-release.yml` replace the apps' workflows
+  (64 and 468 lines each, now 13 and 37). The release workflow takes the
+  packaging scripts from the kit commit in the app's `Cargo.lock`, and has a
+  dry-run mode (build, sign, package; no commit, tag or release).
+- The `.iss`, `.desktop` and deb/rpm tables stay in the apps (see §4.9).
+- Checked: with stand-in binaries, the old and new scripts produce
+  byte-identical `.app` bundles for all three apps; a dry-run release of each
+  app at its current version passed on all five targets, and its package
+  names equal the latest published release's asset names exactly. SpaceServal
+  and TagTiger were signed and notarized through `secrets: inherit`.
+  CompareCaracal's repository has no secrets, so its builds (including the
+  published 1.1.0) are unsigned and use the placeholder license salt; that
+  predates the kit. No real release was published.
+
+**Phase 8 done (2026-12-22), released as 2.6.0.**
+
+- The installer uses the kit's `Theme` (dark flag, links, scrim), `Hyperlink`
+  and `DialogScrim`; its own colors moved to an `InstallerTheme` global with
+  unchanged values. Its app menu comes from the new
+  `menu_macos::app_menu` (no Settings); File and Edit stay its own. Links go
+  through `browser::open`; `build.rs` is `compile_slint` plus
+  `windows_resources` (it now also gets Windows version info).
+- `browser::open` on Windows now hides the console window and refuses
+  addresses with `cmd` operators.
+- CI uses `rust-app-ci.yml` behind its 10-minute quiet delay (so the
+  installer is now format-checked; `cargo fmt` reformatted it once). Its own
+  release workflow stays (glibc 2.35 zigbuild, Intel Mac build, versioned
+  asset names its self-update relies on), but builds the `.app`/`.dmg` with
+  the kit's script and gained a dry-run option.
+- The OS accent colors are not used: the installer has its own palette and
+  no selection highlight.
+- Checked: tests and clippy; the running app looks as before and its About
+  item opens the About dialog; old and new bundle scripts give the same file
+  tree and Info.plist (the `.dmg` now also has a volume icon); a dry-run build
+  passed on all eight jobs with the same asset names as release 1.2.0, and
+  the arm64 `.dmg` is notarized and accepted by Gatekeeper. Not checked: a
+  self-update, which needs a newer published installer release.
