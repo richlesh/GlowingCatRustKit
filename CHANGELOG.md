@@ -2,6 +2,14 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.4.0 (2026-12-22)
+
+- `menu_macos::standard_parts(app_name, quit, with_edit)`: the standard menus
+  plus the Help menu's handle, optionally without Edit, for apps whose Edit
+  items act on their own content (TagTiger). `standard` is unchanged.
+
+Nothing to change to upgrade.
+
 ## 2.3.0 (2026-12-22)
 
 Phase 6 of `PLAN.md`: the `build.rs` helpers.

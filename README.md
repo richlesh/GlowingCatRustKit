@@ -17,8 +17,8 @@ what each version changes for the apps.
 ```toml
 # Cargo.toml (workspace)
 [workspace.dependencies]
-glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
+glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.4.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.4.0" }
 ```
 
 ```rust

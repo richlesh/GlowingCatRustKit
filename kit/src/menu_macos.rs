@@ -89,6 +89,22 @@ fn cmd(code: Code) -> Option<Accelerator> {
 /// (position 0) and Edit, then call `init_for_nsapp` and keep the returned
 /// menu alive for the life of the app.
 pub fn standard(app_name: &str, quit: Quit) -> Menu {
+    standard_parts(app_name, quit, true).menu
+}
+
+/// The standard menus, with handles for apps that add to them.
+pub struct StandardMenu {
+    /// The menu bar. Keep it alive for the life of the app.
+    pub menu: Menu,
+    /// The Help menu (License Key…), for the app's own Help items.
+    pub help: Submenu,
+}
+
+/// Like [`standard`], but returns the Help menu too, and leaves out Edit when
+/// `with_edit` is false (for an app whose Edit items act on its own content
+/// rather than text fields). Without Edit the bar is the app menu then Help,
+/// so the app's menus go in from position 1.
+pub fn standard_parts(app_name: &str, quit: Quit, with_edit: bool) -> StandardMenu {
     let menu = Menu::new();
 
     // ---- Application menu: macOS order is About, Settings, then the
@@ -120,6 +136,24 @@ pub fn standard(app_name: &str, quit: Quit) -> Menu {
     menu.append(&app_menu).expect("add the app menu");
 
     // ---- Edit: Undo and Redo stay predefined.
+    if with_edit {
+        add_edit_menu(&menu);
+    }
+
+    // ---- Help
+    let help_menu = Submenu::new("Help", true);
+    help_menu
+        .append(&MenuItem::with_id(ID_LICENSE, "License Key…", true, None))
+        .expect("build the Help menu");
+    menu.append(&help_menu).expect("add the Help menu");
+
+    StandardMenu {
+        menu,
+        help: help_menu,
+    }
+}
+
+fn add_edit_menu(menu: &Menu) {
     let edit_menu = Submenu::new("Edit", true);
     edit_menu
         .append_items(&[
@@ -133,15 +167,6 @@ pub fn standard(app_name: &str, quit: Quit) -> Menu {
         ])
         .expect("build the Edit menu");
     menu.append(&edit_menu).expect("add the Edit menu");
-
-    // ---- Help
-    let help_menu = Submenu::new("Help", true);
-    help_menu
-        .append(&MenuItem::with_id(ID_LICENSE, "License Key…", true, None))
-        .expect("build the Help menu");
-    menu.append(&help_menu).expect("add the Help menu");
-
-    menu
 }
 
 #[cfg(test)]

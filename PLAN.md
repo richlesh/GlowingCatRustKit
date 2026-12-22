@@ -252,8 +252,8 @@ fn main() {
 
 ```toml
 [workspace.dependencies]
-glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.3.0" }
+glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.4.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.4.0" }
 ```
 
 - A git tag pins each app to a known kit version; apps upgrade when ready.
@@ -452,3 +452,22 @@ phases 3 and 7 save the most lines.
   and gets the right salt file. The Windows icon and version info are only
   exercised by the Windows CI builds; I did not look at a built `.exe`'s
   properties.
+
+**TagTiger's menu bar moved to the kit (2026-12-22), with kit 2.4.0.**
+
+- On macOS TagTiger now builds its menu bar with muda like the other apps:
+  the kit's App and Help menus (via `standard_parts`, without the kit's Edit
+  menu) plus its own File and Edit menus and Install Command-Line Tool…. The
+  Objective-C patching of Slint's menu is gone, and the app menu now reads
+  "About TagTiger" instead of "About tagtiger-gui".
+- Each native item is enabled exactly like its Slint counterpart. The window
+  reports any change through one `changed` handler, so the native items
+  switch at the same moment the Slint ones would. In particular Cut, Copy
+  and Paste stay disabled unless a poster is selected, so Cmd-X/C/V still
+  reach a focused text field.
+- Windows and Linux keep the declarative Slint menu bar.
+- Checked: tests and clippy; in the running app the menus have the expected
+  items, the enabled states match with no file and after opening one (Write
+  Tags and Search TMDB switch on), and About and Settings open. Not checked:
+  keyboard shortcuts in text fields (not tested by hand), and the Windows
+  and Linux menu bars (only built and tested in CI).
