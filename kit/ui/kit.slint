@@ -1,0 +1,61 @@
+// GlowingCatRustKit Slint library. Apps import it as "@glowingcat/kit.slint".
+//
+// Phase 0 prototype: the `Kit` global and an About dialog. Phase 3 of PLAN.md
+// moves the full About, Splash, License and Settings dialogs here.
+
+import { Button } from "std-widgets.slint";
+
+// App identity and dialog state, shared by the kit's dialogs. Filled in from
+// Rust with `glowingcat_rust_kit::wire_kit!`.
+export global Kit {
+    in property <string> app-name;
+    in property <string> version;
+    in property <string> website;
+    in property <string> issues;
+    in-out property <bool> show-about: false;
+    callback open-url(string);
+}
+
+// The kit's dialogs. Put it last in the main window, covering the window, so
+// the dialogs draw on top. When no dialog is open it lets clicks through.
+export component KitDialogs inherits Rectangle {
+    if Kit.show-about: Rectangle {
+        background: #000000a0;
+        // Clicking outside the dialog closes it.
+        TouchArea { clicked => { Kit.show-about = false; } }
+        Rectangle {
+            width: 340px;
+            height: 190px;
+            background: #2b2b2b;
+            border-radius: 10px;
+            // Swallow clicks on the dialog itself.
+            TouchArea { }
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+                Text {
+                    text: Kit.app-name;
+                    font-size: 20px;
+                    font-weight: 700;
+                    color: white;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "Version " + Kit.version;
+                    color: #bbbbbb;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: center;
+                    Button { text: "Website"; clicked => { Kit.open-url(Kit.website); } }
+                    Button { text: "Report a Problem"; clicked => { Kit.open-url(Kit.issues); } }
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Button { text: "OK"; clicked => { Kit.show-about = false; } }
+                }
+            }
+        }
+    }
+}

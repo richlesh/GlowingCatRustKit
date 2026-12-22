@@ -1,0 +1,18 @@
+import { Kit, KitDialogs } from "@glowingcat/kit.slint";
+import { Button, VerticalBox } from "std-widgets.slint";
+
+// Re-export the kit's global so Rust (and wire_kit!) can reach it.
+export { Kit }
+
+export component MainWindow inherits Window {
+    title: Kit.app-name;
+    preferred-width: 520px;
+    preferred-height: 340px;
+    VerticalBox {
+        alignment: center;
+        Text { text: "A Glowing Cat app"; horizontal-alignment: center; }
+        Button { text: "About"; clicked => { Kit.show-about = true; } }
+    }
+    // Last, so its dialogs draw over everything else.
+    KitDialogs { width: root.width; height: root.height; }
+}

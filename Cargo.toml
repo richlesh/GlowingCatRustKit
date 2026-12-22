@@ -1,0 +1,15 @@
+[workspace]
+resolver = "2"
+members = ["kit", "kit-build", "template"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.75"
+license = "GPL-3.0-or-later"
+authors = ["Richard Lesh"]
+repository = "https://github.com/richlesh/GlowingCatRustKit"
+
+[workspace.dependencies]
+glowingcat-rust-kit = { path = "kit" }
+glowingcat-rust-kit-build = { path = "kit-build" }

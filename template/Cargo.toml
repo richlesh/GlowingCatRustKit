@@ -1,0 +1,22 @@
+[package]
+name = "glowingcat-template"
+description = "A minimal app using GlowingCatRustKit; also the kit's UI test bed"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+glowingcat-rust-kit.workspace = true
+slint = "1.18"
+serde = { version = "1.0", features = ["derive"] }
+
+[build-dependencies]
+glowingcat-rust-kit-build.workspace = true
+
+[dev-dependencies]
+i-slint-backend-testing = "=1.18.1"
+tempfile = "3"

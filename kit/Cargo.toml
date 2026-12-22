@@ -1,0 +1,30 @@
+[package]
+name = "glowingcat-rust-kit"
+description = "Shared settings, license, theme and OS-color code for Glowing Cat Rust/Slint apps"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+dirs = "7"
+hmac = "0.12"
+sha2 = "0.10"
+
+# Versions match the apps (and Slint 1.18's winit backend) so each app keeps a
+# single copy of these crates.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.2.2", features = ["NSColor", "NSColorSpace", "NSFont"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Win32_Graphics_Gdi", "Win32_Graphics_Dwm", "Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.14", default-features = false, features = ["async-io", "blocking-api"] }
+
+[dev-dependencies]
+tempfile = "3"

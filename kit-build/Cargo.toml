@@ -1,0 +1,12 @@
+[package]
+name = "glowingcat-rust-kit-build"
+description = "build.rs helpers for Glowing Cat Rust/Slint apps (uses the kit's Slint library)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+slint-build = "1.18"
