@@ -5,7 +5,7 @@
 #
 #   jobs:
 #     test:
-#       uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-ci.yml@2.5.0
+#       uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-ci.yml@2.6.0
 #       secrets: inherit
 
 name: Rust app CI

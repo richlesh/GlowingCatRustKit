@@ -240,7 +240,7 @@ fn main() {
   ```yaml
   jobs:
     release:
-      uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.5.0
+      uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.6.0
       with: { version: ${{ inputs.version }} }
       secrets: inherit
   ```
@@ -254,8 +254,8 @@ fn main() {
 
 ```toml
 [workspace.dependencies]
-glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.4.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.4.0" }
+glowingcat-rust-kit       = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.6.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.6.0" }
 ```
 
 - A git tag pins each app to a known kit version; apps upgrade when ready.
@@ -309,7 +309,7 @@ phases 3 and 7 save the most lines.
 - Semantic versions with git tags without a `v` (`1.0.0`, like the apps'
   release tags). A change that apps must adapt to bumps the major version.
 - A `CHANGELOG.md` saying, for each release, what each app must change.
-- The reusable workflows are tagged with the kit (`@2.5.0`), so a workflow
+- The reusable workflows are tagged with the kit (`@2.6.0`), so a workflow
   change can't break an app's release by surprise. An app calls them at the
   same tag as its kit dependency.
 - Not published to crates.io: the crates are only useful to these apps, and a
