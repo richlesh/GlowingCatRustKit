@@ -6,6 +6,7 @@ SpaceServal, TagTiger), so a fix is made once instead of once per app.
 | Crate | Use |
 |---|---|
 | `glowingcat-rust-kit` | Settings file, license check and donation-splash counter, theme and font size, OS accent colors, the user's Highlight color, links, the macOS menu bar and launcher shim; plus the Slint theme, the About, Splash, License and Settings dialogs, and the color editor in `kit/ui` |
+| `glowingcat-rust-kit` feature `ai` | `AiSettings` and the model list of an AI endpoint, with the `AiEndpointRows` Settings rows (see below) |
 | `glowingcat-rust-kit-build` | For an app's `build.rs`: compiles its Slint UI with the kit's Slint library (`@glowingcat/…`), writes the license-salt file, and embeds the Windows icon and version info |
 | `glowingcat-template` | A minimal app using the kit, and the kit's UI test bed |
 | `packaging/` | The macOS `.app` + `.dmg` script, default entitlements, and `meta.py`, which reads an app's packaging metadata |
@@ -19,8 +20,8 @@ what each version changes for the apps.
 ```toml
 # Cargo.toml (workspace)
 [workspace.dependencies]
-glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.6.0" }
-glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.6.0" }
+glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.7.0" }
+glowingcat-rust-kit-build = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.7.0" }
 ```
 
 ```rust
@@ -60,6 +61,38 @@ export { Theme }
 
 See `template/ui/app.slint` for the dialogs in use.
 
+## AI endpoint and model picker
+
+Enable the feature in the app's `Cargo.toml`:
+
+```toml
+glowingcat-rust-kit = { git = "https://github.com/richlesh/GlowingCatRustKit", tag = "2.7.0", features = ["ai"] }
+```
+
+Store `kit::ai::AiSettings` in the app's settings (`#[serde(default)] pub ai: kit::ai::AiSettings`),
+and put the rows inside the `SettingsDialog`:
+
+```slint
+import { AiEndpointRows } from "@glowingcat/ai.slint";
+AiEndpointRows {
+    endpoint <=> root.ai-endpoint;  api-key <=> root.ai-api-key;  model <=> root.ai-model;
+    models: root.ai-models;  model-index <=> root.ai-model-index;
+    loading: root.ai-loading;  status: root.ai-status;  status-is-error: root.ai-status-is-error;
+    lookup => { root.ai-lookup(); }
+}
+```
+
+The user types an endpoint (`http://localhost:11434` for Ollama,
+`https://api.openai.com/v1`, …) and an API key (blank for a local server).
+After a pause in typing the rows call `lookup()`; the app starts a
+`kit::ai::ModelLookup` and, when it is done, shows the result with
+`ModelChoices::from_result`. Model then becomes a popup of the models at the
+endpoint; if the server has no model list, it stays a text field. See
+`template/src/main.rs` (`start_ai_lookup`) for the ten lines of wiring.
+
+The API key is stored in the settings file, which is readable by its owner
+only. A key is never sent over plain `http` to another machine.
+
 ## Packaging and workflows
 
 Each app describes itself once, in the crate that builds its GUI
@@ -82,14 +115,14 @@ dependency:
 # .github/workflows/ci.yml
 jobs:
   test:
-    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-ci.yml@2.6.0
+    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-ci.yml@2.7.0
     secrets: inherit
 
 # .github/workflows/release.yml (dispatched with a version, or on a tag push)
 jobs:
   release:
     permissions: { contents: write, id-token: write }
-    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.6.0
+    uses: richlesh/GlowingCatRustKit/.github/workflows/rust-app-release.yml@2.7.0
     with:
       version: ${{ inputs.version }}
       dry-run: ${{ inputs.dry-run || false }}

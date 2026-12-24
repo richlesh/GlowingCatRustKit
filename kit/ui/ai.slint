@@ -1,0 +1,123 @@
+// GlowingCatRustKit Slint library: the Settings rows for an AI endpoint.
+//   import { AiEndpointRows } from "@glowingcat/ai.slint";
+//
+// Three rows, Endpoint, API Key and Model, to put inside a `SettingsDialog`.
+// While the endpoint's models are not known, Model is a text field. Once the
+// app has looked them up (see the kit's `ai::ModelLookup`) and filled `models`,
+// it becomes a popup menu of them.
+//
+// The component only asks for a lookup. 0.7 seconds after the last edit of the
+// endpoint or the key, and on the Refresh button, it calls `lookup()`. The app
+// then starts the lookup and sets `loading`, `models`, `model-index`, `status`
+// and `status-is-error` when it is done (`ai::ModelChoices` makes those).
+
+import { Button, ComboBox } from "std-widgets.slint";
+import { Theme, ClipField } from "@glowingcat/theme.slint";
+
+export component AiEndpointRows inherits VerticalLayout {
+    spacing: 8px;
+
+    in-out property <string> endpoint;
+    in-out property <string> api-key;
+    // The chosen model: the popup's selection, or the text typed in the field.
+    in-out property <string> model;
+    // The popup's entries; empty keeps Model a text field.
+    in property <[string]> models;
+    // The popup's selected entry, -1 for none.
+    in-out property <int> model-index: -1;
+    // A lookup is running.
+    in property <bool> loading: false;
+    // A line under Model: how many models were found, or what went wrong.
+    in property <string> status;
+    in property <bool> status-is-error: false;
+    // Edit-menu routing to the text fields (see ClipField); optional.
+    in property <int> edit-op;
+    in property <int> edit-serial;
+
+    // Ask the app to list the models at the endpoint.
+    callback lookup();
+    // The user picked a model from the popup.
+    callback model-chosen(string);
+
+    // Opening the dialog with an endpoint already set fills the popup.
+    init => {
+        if root.endpoint != "" {
+            root.lookup();
+        }
+    }
+
+    // Wait for a pause in typing before asking.
+    debounce := Timer {
+        interval: 700ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.lookup();
+        }
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: "Endpoint"; color: Theme.text; vertical-alignment: center; width: 76px; }
+        ClipField {
+            horizontal-stretch: 1;
+            accessible-role: text-input;
+            accessible-label: "AI endpoint";
+            placeholder-text: "http://localhost:11434";
+            text <=> root.endpoint;
+            edit-op: root.edit-op;
+            edit-serial: root.edit-serial;
+            edited => { debounce.restart(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: "API Key"; color: Theme.text; vertical-alignment: center; width: 76px; }
+        ClipField {
+            horizontal-stretch: 1;
+            accessible-role: text-input;
+            accessible-label: "AI API key";
+            placeholder-text: "Leave blank for a local server";
+            password: true;
+            text <=> root.api-key;
+            edit-op: root.edit-op;
+            edit-serial: root.edit-serial;
+            edited => { debounce.restart(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        Text { text: "Model"; color: Theme.text; vertical-alignment: center; width: 76px; }
+        if root.models.length > 0: ComboBox {
+            horizontal-stretch: 1;
+            model: root.models;
+            current-index <=> root.model-index;
+            selected(v) => {
+                root.model = v;
+                root.model-chosen(v);
+            }
+        }
+        if root.models.length == 0: ClipField {
+            horizontal-stretch: 1;
+            accessible-role: text-input;
+            accessible-label: "AI model name";
+            placeholder-text: "Model name";
+            text <=> root.model;
+            edit-op: root.edit-op;
+            edit-serial: root.edit-serial;
+        }
+        Button {
+            text: "Refresh";
+            enabled: !root.loading && root.endpoint != "";
+            clicked => {
+                debounce.running = false;
+                root.lookup();
+            }
+        }
+    }
+    if root.loading || root.status != "": Text {
+        text: root.loading ? "Looking up models…" : root.status;
+        color: (!root.loading && root.status-is-error) ? Theme.error-text : Theme.muted-text;
+        wrap: word-wrap;
+    }
+}

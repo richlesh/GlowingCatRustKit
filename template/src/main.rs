@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use slint::{ComponentHandle, SharedString};
 use std::cell::RefCell;
 use std::rc::Rc;
+#[cfg(test)]
+use std::sync::{Arc, Mutex};
 
 slint::include_modules!();
 
@@ -18,6 +20,9 @@ pub struct Prefs {
     /// The Highlight color per theme; blank follows the OS.
     #[serde(default)]
     pub highlight: kit::highlight::UserHighlight,
+    /// The AI endpoint, API key and model.
+    #[serde(default)]
+    pub ai: kit::ai::AiSettings,
 }
 
 /// A real app uses the salt from its git-ignored license.rs.
@@ -28,6 +33,7 @@ impl kit::AppSettings for Prefs {
     const LICENSE_SALT: &'static str = SALT;
     fn sanitize(&mut self) {
         self.highlight = std::mem::take(&mut self.highlight).sanitized();
+        self.ai.sanitize();
     }
 }
 
@@ -51,6 +57,47 @@ fn apply_highlight(w: &MainWindow, h: &kit::highlight::UserHighlight, dark: bool
 }
 
 pub type Settings = kit::Settings<Prefs>;
+
+/// Show the stored AI settings in the Settings rows, with no model list yet.
+fn load_ai_rows(w: &MainWindow, ai: &kit::ai::AiSettings) {
+    w.set_ai_endpoint(ai.endpoint.clone().into());
+    w.set_ai_api_key(ai.api_key.clone().into());
+    w.set_ai_model(ai.model.clone().into());
+    show_model_choices(w, kit::ai::ModelChoices::from_result(Ok(vec![]), ""));
+    w.set_ai_status("".into());
+}
+
+/// Fill the Model popup (or put the text field back) and the status line.
+fn show_model_choices(w: &MainWindow, choices: kit::ai::ModelChoices) {
+    w.set_ai_model_index(choices.index());
+    let models: Vec<SharedString> = choices.models.iter().map(SharedString::from).collect();
+    w.set_ai_models(slint::ModelRc::new(slint::VecModel::from(models)));
+    w.set_ai_status(choices.status.into());
+    w.set_ai_status_is_error(choices.is_error);
+}
+
+/// List the models at the endpoint typed in the Settings rows, off the UI
+/// thread. A newer lookup replaces an older one that is still running.
+fn start_ai_lookup(w: &MainWindow, lookup: &kit::ai::ModelLookup) {
+    let endpoint = w.get_ai_endpoint().to_string();
+    if endpoint.trim().is_empty() {
+        lookup.cancel();
+        w.set_ai_loading(false);
+        load_ai_rows(w, &kit::ai::AiSettings::default());
+        w.set_ai_endpoint(endpoint.into());
+        return;
+    }
+    w.set_ai_loading(true);
+    let weak = w.as_weak();
+    lookup.start(&endpoint, &w.get_ai_api_key(), move |result| {
+        let _ = weak.upgrade_in_event_loop(move |w| {
+            // The model may have been typed or picked while the lookup ran.
+            let current = w.get_ai_model();
+            show_model_choices(&w, kit::ai::ModelChoices::from_result(result, &current));
+            w.set_ai_loading(false);
+        });
+    });
+}
 
 /// Push the OS selection and accent colors into the kit's Theme.
 fn apply_system_colors(w: &MainWindow) {
@@ -79,7 +126,23 @@ fn build_window(
         w.set_licensed(s.is_licensed());
         w.set_settings_greeting(s.greeting.clone().into());
         apply_highlight(&w, &s.highlight, s.theme_is_dark());
+        load_ai_rows(&w, &s.ai);
     }
+    let lookup = kit::ai::ModelLookup::new();
+    let weak = w.as_weak();
+    let l = lookup.clone();
+    w.on_ai_lookup(move || {
+        if let Some(w) = weak.upgrade() {
+            start_ai_lookup(&w, &l);
+        }
+    });
+    let (weak, s) = (w.as_weak(), settings.clone());
+    w.on_settings_cancel(move || {
+        let Some(w) = weak.upgrade() else { return };
+        lookup.cancel();
+        w.set_ai_loading(false);
+        load_ai_rows(&w, &s.borrow().ai);
+    });
     let presets: Vec<Swatch> = kit::highlight::PRESETS
         .iter()
         .map(|h| {
@@ -138,6 +201,12 @@ fn build_window(
         }
         .into();
         s.font_size = Settings::font_size_from_index(w.get_settings_font_index());
+        s.ai = kit::ai::AiSettings {
+            endpoint: w.get_ai_endpoint().to_string(),
+            api_key: w.get_ai_api_key().to_string(),
+            model: w.get_ai_model().to_string(),
+        };
+        s.ai.sanitize();
         w.set_show_settings(false);
     });
     Ok((w, settings))
@@ -154,6 +223,8 @@ fn main() -> Result<(), slint::PlatformError> {
 mod tests {
     use super::*;
     use i_slint_backend_testing::ElementHandle;
+    use slint::Model;
+    use std::io::{Read, Write};
 
     fn window() -> (MainWindow, Rc<RefCell<Settings>>) {
         i_slint_backend_testing::init_no_event_loop();
@@ -296,6 +367,197 @@ mod tests {
             !theme.get_has_user_highlight(),
             "blank goes back to the OS color"
         );
+    }
+
+    // ---- the AI endpoint rows ---------------------------------------------
+
+    /// Serve `body` as JSON to every request on a free local port. Returns the
+    /// address and the request heads received.
+    fn fake_ai_server(body: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let mut buf = Vec::new();
+                let mut chunk = [0u8; 1024];
+                while !buf.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match stream.read(&mut chunk) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                    }
+                }
+                log.lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&buf).to_string());
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+            }
+        });
+        (base, seen)
+    }
+
+    /// A window for the model lookup tests, which need an event loop to deliver
+    /// the answer. The testing backend with an event loop can be set up once
+    /// per process, so these tests run one after the other in
+    /// `the_model_lookup_fills_the_popup`.
+    fn window_with_event_loop() -> (MainWindow, Rc<RefCell<Settings>>) {
+        let (w, s) = build_window(Settings::default()).unwrap();
+        w.show().unwrap();
+        (w, s)
+    }
+
+    /// Run the event loop until the running lookup has delivered (at most 10 s).
+    fn wait_for_lookup(w: &MainWindow) {
+        let weak = w.as_weak();
+        let poll = slint::Timer::default();
+        poll.start(
+            slint::TimerMode::Repeated,
+            std::time::Duration::from_millis(10),
+            move || {
+                if !weak.unwrap().get_ai_loading() {
+                    slint::quit_event_loop().unwrap();
+                }
+            },
+        );
+        let give_up = slint::Timer::default();
+        give_up.start(
+            slint::TimerMode::SingleShot,
+            std::time::Duration::from_secs(10),
+            || slint::quit_event_loop().unwrap(),
+        );
+        slint::run_event_loop().unwrap();
+        assert!(!w.get_ai_loading(), "the lookup did not finish");
+    }
+
+    fn popups(w: &MainWindow) -> usize {
+        ElementHandle::find_by_element_type_name(w, "ComboBox").count()
+    }
+
+    fn model_list(w: &MainWindow) -> Vec<String> {
+        w.get_ai_models().iter().map(|m| m.to_string()).collect()
+    }
+
+    #[test]
+    fn the_model_lookup_fills_the_popup() {
+        i_slint_backend_testing::init_integration_test_with_system_time();
+        the_model_becomes_a_popup_of_the_models_at_the_endpoint();
+        a_local_server_needs_no_key();
+        an_unreachable_endpoint_keeps_the_text_field_and_says_why();
+    }
+
+    #[test]
+    fn the_model_is_a_text_field_until_the_models_are_known() {
+        let (w, _) = window();
+        press(&w, "Open Settings");
+        for label in ["AI endpoint", "AI API key", "AI model name", "Refresh"] {
+            assert!(shown(&w, label), "{label}");
+        }
+        assert_eq!(popups(&w), 2, "only Theme and Font Size are popups");
+        assert!(w.get_ai_models().row_count() == 0);
+    }
+
+    fn the_model_becomes_a_popup_of_the_models_at_the_endpoint() {
+        let (base, seen) =
+            fake_ai_server(r#"{"data":[{"id":"mistral:7b"},{"id":"llama3:latest"}]}"#);
+        let (w, s) = window_with_event_loop();
+        press(&w, "Open Settings");
+        w.set_ai_endpoint(base.into());
+        w.set_ai_api_key("sk-test".into());
+        w.set_ai_model("mistral:7b".into());
+        press(&w, "Refresh");
+        assert!(w.get_ai_loading(), "the lookup runs in the background");
+        wait_for_lookup(&w);
+
+        assert_eq!(model_list(&w), ["llama3:latest", "mistral:7b"]);
+        assert_eq!(w.get_ai_model_index(), 1, "the saved model is selected");
+        assert_eq!(w.get_ai_status(), "2 models found.");
+        assert!(!w.get_ai_status_is_error());
+        assert_eq!(popups(&w), 3, "Model is now a popup");
+        assert!(!shown(&w, "AI model name"), "the text field is gone");
+        let head = seen.lock().unwrap()[0].to_lowercase();
+        assert!(head.starts_with("get /v1/models "), "{head}");
+        assert!(head.contains("authorization: bearer sk-test"), "{head}");
+
+        w.invoke_settings_save();
+        let s = s.borrow();
+        assert_eq!(s.ai.model, "mistral:7b");
+        assert_eq!(s.ai.api_key, "sk-test");
+        assert!(s.ai.is_configured());
+    }
+
+    fn a_local_server_needs_no_key() {
+        let (base, seen) = fake_ai_server(r#"{"models":[{"name":"llama3:latest"}]}"#);
+        let (w, _) = window_with_event_loop();
+        press(&w, "Open Settings");
+        w.set_ai_endpoint(base.into());
+        press(&w, "Refresh");
+        wait_for_lookup(&w);
+        // The server answered Ollama's own list; "v1/models" gave the same body.
+        assert_eq!(model_list(&w), ["llama3:latest"]);
+        assert_eq!(w.get_ai_model_index(), -1, "no model chosen yet");
+        let head = seen.lock().unwrap()[0].to_lowercase();
+        assert!(!head.contains("authorization"), "{head}");
+    }
+
+    fn an_unreachable_endpoint_keeps_the_text_field_and_says_why() {
+        let port = std::net::TcpListener::bind("127.0.0.1:0")
+            .unwrap()
+            .local_addr()
+            .unwrap()
+            .port();
+        let (w, _) = window_with_event_loop();
+        press(&w, "Open Settings");
+        w.set_ai_endpoint(format!("http://127.0.0.1:{port}").into());
+        w.set_ai_model("my-model".into());
+        press(&w, "Refresh");
+        wait_for_lookup(&w);
+        assert!(model_list(&w).is_empty());
+        assert!(w.get_ai_status_is_error());
+        assert!(
+            w.get_ai_status().starts_with("Can't reach 127.0.0.1:"),
+            "{}",
+            w.get_ai_status()
+        );
+        assert!(shown(&w, "AI model name"), "the model can still be typed");
+        assert_eq!(w.get_ai_model(), "my-model", "the typed model is kept");
+    }
+
+    #[test]
+    fn cancel_puts_the_saved_ai_settings_back() {
+        let (w, s) = window();
+        s.borrow_mut().ai = kit::ai::AiSettings {
+            endpoint: "http://localhost:11434".into(),
+            api_key: "".into(),
+            model: "llama3".into(),
+        };
+        w.invoke_settings_cancel();
+        assert_eq!(w.get_ai_endpoint(), "http://localhost:11434");
+        press(&w, "Open Settings");
+        w.set_ai_endpoint("http://elsewhere".into());
+        w.set_ai_api_key("typed".into());
+        press(&w, "Cancel");
+        assert_eq!(w.get_ai_endpoint(), "http://localhost:11434");
+        assert_eq!(w.get_ai_api_key(), "");
+        assert_eq!(w.get_ai_model(), "llama3");
+    }
+
+    #[test]
+    fn an_empty_endpoint_clears_the_list_without_asking_anyone() {
+        let (w, _) = window();
+        w.set_ai_models(slint::ModelRc::new(slint::VecModel::from(vec![
+            SharedString::from("old"),
+        ])));
+        w.set_ai_endpoint("  ".into());
+        w.invoke_ai_lookup();
+        assert!(!w.get_ai_loading());
+        assert!(model_list(&w).is_empty());
+        assert_eq!(w.get_ai_status(), "");
     }
 
     #[test]

@@ -2,6 +2,7 @@ import { Button, VerticalBox, Palette } from "std-widgets.slint";
 import { Theme } from "@glowingcat/theme.slint";
 import { AboutDialog, SplashDialog, LicenseDialog, SettingsDialog } from "@glowingcat/dialogs.slint";
 import { HlRow, Swatch, HlCell } from "@glowingcat/highlight.slint";
+import { AiEndpointRows } from "@glowingcat/ai.slint";
 
 // Re-export the kit's Theme so Rust can push the OS colors into it.
 export { Theme, HlRow, Swatch }
@@ -40,6 +41,17 @@ export component MainWindow inherits Window {
     in property <color> hl-color;
     in property <[Swatch]> hl-presets;
     callback hl-edited(string);
+    // The AI endpoint rows: the three settings, and what the last lookup found.
+    in-out property <string> ai-endpoint;
+    in-out property <string> ai-api-key;
+    in-out property <string> ai-model;
+    in property <[string]> ai-models;
+    in-out property <int> ai-model-index: -1;
+    in property <bool> ai-loading;
+    in property <string> ai-status;
+    in property <bool> ai-status-is-error;
+    callback ai-lookup();
+    callback settings-cancel();
     callback license-key-edited();
     callback license-save();
     callback settings-save();
@@ -87,7 +99,10 @@ export component MainWindow inherits Window {
         font-index <=> root.settings-font-index;
         theme-changed(i) => { root.theme-dark = i == 1; }
         save => { root.settings-save(); }
-        cancel => { root.show-settings = false; }
+        cancel => {
+            root.show-settings = false;
+            root.settings-cancel();
+        }
         // An app's own rows, shown between Font Size and the buttons.
         Text { text: "Greeting: " + root.settings-greeting; color: Theme.text; }
         HlCell {
@@ -98,6 +113,17 @@ export component MainWindow inherits Window {
             presets: root.hl-presets;
             hex-edited(t) => { root.hl-edited(t); }
             picked(h) => { root.hl-edited(h); }
+        }
+        AiEndpointRows {
+            endpoint <=> root.ai-endpoint;
+            api-key <=> root.ai-api-key;
+            model <=> root.ai-model;
+            models: root.ai-models;
+            model-index <=> root.ai-model-index;
+            loading: root.ai-loading;
+            status: root.ai-status;
+            status-is-error: root.ai-status-is-error;
+            lookup => { root.ai-lookup(); }
         }
     }
 }

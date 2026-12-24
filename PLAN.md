@@ -521,3 +521,18 @@ phases 3 and 7 save the most lines.
   passed on all eight jobs with the same asset names as release 1.2.0, and
   the arm64 `.dmg` is notarized and accepted by Gatekeeper. Not checked: a
   self-update, which needs a newer published installer release.
+
+**AI endpoint settings and model picker (2026-12-23), released as 2.7.0.**
+
+- New cargo feature `ai` with `ai::{AiSettings, list_models, ModelLookup,
+  ModelChoices}` and the Slint `AiEndpointRows`, shown in the template app's
+  Settings. No app uses it yet.
+- Checked: 22 unit tests that run the real HTTP client against a local test
+  server (headers, fallbacks, 401, redirect not followed, connection refused,
+  stale lookups dropped); template tests that open Settings, look up a fake
+  server through the event loop, and check the Model field turns into a popup
+  and back; and the template run against the Ollama on this Mac (52 models
+  listed, the saved model selected, a missing model warned about). Not
+  checked: the popup's open list on screen (accessibility presses don't open
+  Slint's popup, and clicks are not synthesized), an OpenAI or Anthropic
+  endpoint with a real key, and Windows and Linux beyond CI.

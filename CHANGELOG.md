@@ -2,6 +2,31 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.7.0 (2026-12-23)
+
+AI endpoint settings with a model picker.
+
+- Slint: `AiEndpointRows` (`@glowingcat/ai.slint`) for a Settings dialog:
+  Endpoint, API Key (hidden) and Model. Model is a text field until the
+  models at the endpoint are known, then a popup menu of them. It asks the app
+  for a lookup 0.7 s after the last edit of the endpoint or key, on Refresh,
+  and when it opens with an endpoint already set.
+- Rust, behind the new cargo feature `ai` (adds the `ureq` HTTP client; apps
+  that don't enable it are unaffected): `ai::AiSettings` (endpoint, key, model;
+  the key is hidden in `Debug`), `ai::list_models`, `ai::ModelLookup` (runs the
+  lookup on a worker thread and drops the answer of a replaced lookup) and
+  `ai::ModelChoices` (what to show: entries, selection, status line).
+- Servers: OpenAI-compatible (`<endpoint>/models`, or `/v1/models` for a bare
+  address), Ollama (`/v1/models`, then `/api/tags`) and Anthropic. A blank key
+  sends no header. The key is only sent to the typed endpoint: redirects are
+  not followed, and a key is not sent over plain `http` unless the server is
+  on this machine.
+
+Nothing to change to upgrade. To adopt: enable the `ai` feature, add
+`ai: AiSettings` to the app's settings, put `AiEndpointRows` in the
+`SettingsDialog`, and wire `lookup()` as in `template/src/main.rs`
+(`start_ai_lookup`).
+
 ## 2.6.0 (2026-12-22)
 
 Phase 8 of `PLAN.md` (the Glowing Cat Installer adopts the kit).
