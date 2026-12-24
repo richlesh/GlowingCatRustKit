@@ -77,6 +77,37 @@ impl fmt::Debug for AiSettings {
     }
 }
 
+/// OpenAI's address.
+pub const OPENAI_ENDPOINT: &str = "https://api.openai.com/v1";
+/// Anthropic's address.
+pub const ANTHROPIC_ENDPOINT: &str = "https://api.anthropic.com/v1";
+
+/// What the Endpoint field should hold after the user picks a service from an
+/// app's own Service list: Anthropic fills in [`ANTHROPIC_ENDPOINT`].
+///
+/// Only an empty field, or one that holds one of the services' own addresses,
+/// is replaced, so an address the user typed (a proxy, a local server) is
+/// never overwritten. Picking a service other than Anthropic empties a field
+/// that holds Anthropic's address, which for an app means "the service's
+/// default"; an app that needs a value there can use [`OPENAI_ENDPOINT`].
+pub fn endpoint_for_service(current: &str, anthropic: bool) -> String {
+    let typed = current.trim();
+    let bare = typed.trim_end_matches('/').to_ascii_lowercase();
+    let is_known = bare.is_empty()
+        || [
+            "https://api.openai.com/v1",
+            "https://api.openai.com",
+            "https://api.anthropic.com/v1",
+            "https://api.anthropic.com",
+        ]
+        .contains(&bare.as_str());
+    match (is_known, anthropic) {
+        (false, _) => typed.to_string(),
+        (true, true) => ANTHROPIC_ENDPOINT.to_string(),
+        (true, false) => String::new(),
+    }
+}
+
 /// Why the models could not be listed. `Display` is a sentence for the user.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelListError {
@@ -222,16 +253,17 @@ impl Endpoint {
     /// The addresses to try, best first.
     fn candidate_urls(&self) -> Vec<String> {
         let base = self.base();
+        // Anthropic lists 20 models unless asked for more.
+        let suffix = if self.is_anthropic() {
+            "?limit=1000"
+        } else {
+            ""
+        };
         let mut urls = Vec::new();
         if self.path.is_empty() {
-            let suffix = if self.is_anthropic() {
-                "?limit=1000"
-            } else {
-                ""
-            };
             urls.push(format!("{base}/v1/models{suffix}"));
         } else {
-            urls.push(format!("{base}/models"));
+            urls.push(format!("{base}/models{suffix}"));
             urls.push(format!("{base}/api/tags"));
         }
         let origin_tags = format!("{}/api/tags", self.origin());
@@ -756,6 +788,11 @@ mod tests {
             urls("https://api.anthropic.com")[0],
             "https://api.anthropic.com/v1/models?limit=1000"
         );
+        assert_eq!(
+            urls("https://api.anthropic.com/v1/")[0],
+            "https://api.anthropic.com/v1/models?limit=1000",
+            "the same list whether or not /v1 is typed"
+        );
     }
 
     #[test]
@@ -769,6 +806,38 @@ mod tests {
         let h = auth_headers(&ep("https://api.anthropic.com"), "ak-1");
         assert!(h.contains(&("x-api-key", "ak-1".to_string())));
         assert!(h.iter().any(|(k, _)| *k == "anthropic-version"));
+    }
+
+    #[test]
+    fn picking_anthropic_fills_in_its_address_but_never_overwrites_a_typed_one() {
+        // Empty, or a service's own address, is replaced.
+        for current in [
+            "",
+            "  ",
+            "https://api.openai.com/v1",
+            "https://api.openai.com/",
+            "HTTPS://API.OPENAI.COM/v1",
+            "https://api.anthropic.com",
+        ] {
+            assert_eq!(
+                endpoint_for_service(current, true),
+                ANTHROPIC_ENDPOINT,
+                "{current:?}"
+            );
+        }
+        assert_eq!(ANTHROPIC_ENDPOINT, "https://api.anthropic.com/v1");
+        // Anything the user typed stays, whichever service is picked.
+        for typed in [
+            "http://localhost:11434/v1",
+            "https://proxy.example.com/anthropic",
+        ] {
+            assert_eq!(endpoint_for_service(typed, true), typed);
+            assert_eq!(endpoint_for_service(typed, false), typed);
+        }
+        // Back to the other service: Anthropic's address goes away.
+        assert_eq!(endpoint_for_service(ANTHROPIC_ENDPOINT, false), "");
+        assert_eq!(endpoint_for_service("https://api.anthropic.com", false), "");
+        assert_eq!(endpoint_for_service("", false), "");
     }
 
     // ---- reading the answer -------------------------------------------------
@@ -953,7 +1022,11 @@ mod tests {
     #[test]
     #[ignore = "needs internet access"]
     fn https_works_against_public_services() {
-        for endpoint in ["https://api.openai.com/v1", "https://api.anthropic.com"] {
+        for endpoint in [
+            "https://api.openai.com/v1",
+            "https://api.anthropic.com",
+            "https://api.anthropic.com/v1",
+        ] {
             let err = list_models(endpoint, "").unwrap_err();
             assert!(
                 matches!(

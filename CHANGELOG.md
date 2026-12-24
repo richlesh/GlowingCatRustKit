@@ -2,6 +2,17 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.9.0 (2026-12-23)
+
+- `ai::endpoint_for_service(current, anthropic)`: for an app with its own
+  Service list. Picking Anthropic fills the Endpoint field with
+  `ai::ANTHROPIC_ENDPOINT` (`https://api.anthropic.com/v1`); an address the
+  user typed is never overwritten. Also `ai::OPENAI_ENDPOINT`.
+- The model list of an Anthropic endpoint asks for up to 1000 models whether
+  or not the endpoint ends in `/v1` (it was 20 with `/v1`).
+
+Nothing to change to upgrade.
+
 ## 2.8.0 (2026-12-23)
 
 For PumaPDF's move onto the AI rows.
