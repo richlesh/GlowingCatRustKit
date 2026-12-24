@@ -364,9 +364,14 @@ pub fn list_models(endpoint: &str, api_key: &str) -> Result<Vec<String>, ModelLi
 
 fn agent(local: bool) -> ureq::Agent {
     // TLS with ring, set explicitly: ureq's own default would be aws-lc.
+    // rustls marks the ring provider deprecated because it lacks the
+    // post-quantum key exchange; servers fall back to the classical one, which
+    // is fine for asking a model list.
+    #[allow(deprecated)]
+    let provider = rustls::crypto::ring::default_provider();
     let tls = ureq::tls::TlsConfig::builder()
         .provider(ureq::tls::TlsProvider::Rustls)
-        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .unversioned_rustls_crypto_provider(Arc::new(provider))
         .build();
     let builder = ureq::Agent::config_builder()
         .tls_config(tls)
