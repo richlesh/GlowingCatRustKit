@@ -11,7 +11,7 @@ repository.workspace = true
 [features]
 # `ai`: list the models at an AI endpoint (OpenAI-compatible or Ollama), for
 # the Settings model picker. Off by default: it pulls in an HTTP client.
-ai = ["dep:ureq"]
+ai = ["dep:ureq", "dep:rustls"]
 
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
@@ -19,9 +19,11 @@ serde_json = "1.0"
 dirs = "7"
 hmac = "0.12"
 sha2 = "0.10"
-# Blocking HTTP for the `ai` feature (rustls with ring; no C toolchain beyond
-# what ring needs, no OpenSSL).
-ureq = { version = "3", optional = true }
+# Blocking HTTP for the `ai` feature: rustls with the ring crypto provider and
+# bundled root certificates. No OpenSSL, and no aws-lc (which needs cmake and
+# is hard to cross-compile for aarch64 Linux and Windows ARM64).
+ureq = { version = "3", optional = true, default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots"] }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std"] }
 
 # Versions match the apps (and Slint 1.18's winit backend) so each app keeps a
 # single copy of these crates.

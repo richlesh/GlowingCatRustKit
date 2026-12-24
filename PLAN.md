@@ -536,3 +536,6 @@ phases 3 and 7 save the most lines.
   checked: the popup's open list on screen (accessibility presses don't open
   Slint's popup, and clicks are not synthesized), an OpenAI or Anthropic
   endpoint with a real key, and Windows and Linux beyond CI.
+
+**Kit 2.8.0 (2026-12-23):** the `ai` feature uses ring instead of aws-lc, and
+`AiEndpointRows` takes placeholders and `lookup-when-empty` (PumaPDF).

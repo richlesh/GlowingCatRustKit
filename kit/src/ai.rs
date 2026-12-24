@@ -363,7 +363,13 @@ pub fn list_models(endpoint: &str, api_key: &str) -> Result<Vec<String>, ModelLi
 }
 
 fn agent(local: bool) -> ureq::Agent {
+    // TLS with ring, set explicitly: ureq's own default would be aws-lc.
+    let tls = ureq::tls::TlsConfig::builder()
+        .provider(ureq::tls::TlsProvider::Rustls)
+        .unversioned_rustls_crypto_provider(Arc::new(rustls::crypto::ring::default_provider()))
+        .build();
     let builder = ureq::Agent::config_builder()
+        .tls_config(tls)
         .timeout_connect(Some(CONNECT_TIMEOUT))
         .timeout_global(Some(TOTAL_TIMEOUT))
         // Never follow a redirect: the key must not travel to another server.
@@ -934,6 +940,27 @@ mod tests {
             list_models("http://localhost", "a\nb").unwrap_err(),
             ModelListError::InvalidKey
         );
+    }
+
+    /// Needs the internet: `cargo test -p glowingcat-rust-kit --features ai -- --ignored`.
+    /// A real TLS handshake (ring, bundled roots) with public services; both
+    /// answer 401 to a request without a key.
+    #[test]
+    #[ignore = "needs internet access"]
+    fn https_works_against_public_services() {
+        for endpoint in ["https://api.openai.com/v1", "https://api.anthropic.com"] {
+            let err = list_models(endpoint, "").unwrap_err();
+            assert!(
+                matches!(
+                    err,
+                    ModelListError::Unauthorized {
+                        status: 401,
+                        had_key: false
+                    }
+                ),
+                "{endpoint}: {err:?}"
+            );
+        }
     }
 
     // ---- what the dialog shows ----------------------------------------------

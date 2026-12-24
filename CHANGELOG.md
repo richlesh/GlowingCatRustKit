@@ -2,6 +2,23 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.8.0 (2026-12-23)
+
+For PumaPDF's move onto the AI rows.
+
+- Feature `ai`: HTTPS now uses rustls with the **ring** crypto provider (set
+  explicitly) and bundled root certificates, instead of ureq's default
+  aws-lc. aws-lc needs cmake and is hard to cross-compile for aarch64 Linux
+  and Windows ARM64. Checked with a real handshake against api.openai.com and
+  api.anthropic.com (`cargo test --lib --features ai -- --ignored`).
+- `AiEndpointRows`: new `endpoint-placeholder`, `key-placeholder` and
+  `model-placeholder` properties, and `lookup-when-empty` for an app where a
+  blank endpoint means the service's own address (it then calls `lookup()` on
+  opening and from Refresh even with no endpoint typed, and decides itself
+  whether to ask anyone).
+
+Nothing to change to upgrade.
+
 ## 2.7.0 (2026-12-23)
 
 AI endpoint settings with a model picker.
