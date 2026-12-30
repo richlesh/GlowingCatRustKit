@@ -68,9 +68,29 @@ pub fn system_colors() -> Option<SystemColors> {
     }
 }
 
-/// The OS default UI font size in points, used for the "System" font size
-/// setting. Falls back to 13.0 where it can't be read.
+/// The lightest and heaviest "System" font sizes, in logical pixels. The
+/// OS's own UI font is used within these; outside them (a desktop set to a
+/// very large font, or a reading in the wrong units) it is clamped, so the
+/// app's layouts still fit. Larger text is the Large font size setting.
+pub const SYSTEM_FONT_MIN_PX: f32 = 11.0;
+pub const SYSTEM_FONT_MAX_PX: f32 = 14.0;
+
+/// The OS default UI font size in logical pixels, used for the "System"
+/// font size setting, between [`SYSTEM_FONT_MIN_PX`] and
+/// [`SYSTEM_FONT_MAX_PX`]. Falls back to 13.0 where it can't be read.
 pub fn system_font_size() -> f32 {
+    clamp_font(os_font_size())
+}
+
+fn clamp_font(px: f32) -> f32 {
+    if px.is_finite() {
+        px.clamp(SYSTEM_FONT_MIN_PX, SYSTEM_FONT_MAX_PX)
+    } else {
+        13.0
+    }
+}
+
+fn os_font_size() -> f32 {
     #[cfg(target_os = "macos")]
     {
         macos::system_font_size().unwrap_or(13.0)
@@ -113,6 +133,18 @@ mod tests {
             .contrast_text(),
             white
         );
+    }
+
+    #[test]
+    fn the_system_font_is_kept_to_a_readable_range() {
+        assert_eq!(clamp_font(13.0), 13.0);
+        assert_eq!(
+            clamp_font(27.0),
+            SYSTEM_FONT_MAX_PX,
+            "a 9 pt font at 225% scaling"
+        );
+        assert_eq!(clamp_font(6.0), SYSTEM_FONT_MIN_PX);
+        assert_eq!(clamp_font(f32::NAN), 13.0);
     }
 
     #[test]

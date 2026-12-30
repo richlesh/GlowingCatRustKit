@@ -59,23 +59,37 @@ pub fn system_font_size() -> Option<f32> {
         SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
     };
 
+    use windows::Win32::UI::HiDpi::{GetDpiForSystem, SystemParametersInfoForDpi};
+
     let mut ncm = NONCLIENTMETRICSW {
         cbSize: std::mem::size_of::<NONCLIENTMETRICSW>() as u32,
         ..Default::default()
     };
-    let ok = unsafe {
-        SystemParametersInfoW(
-            SPI_GETNONCLIENTMETRICS,
-            ncm.cbSize,
-            Some(&mut ncm as *mut _ as *mut core::ffi::c_void),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        )
+    let ptr = Some(&mut ncm as *mut _ as *mut core::ffi::c_void);
+    // Slint works in logical pixels (96 DPI) and applies the display scale
+    // itself, so ask for the font at 96 DPI. SystemParametersInfoW gives it
+    // at the system DPI: at 150% scaling a 9 pt font is 18 px instead of 12,
+    // and the scale would be applied twice.
+    let at_96 =
+        unsafe { SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS.0, ncm.cbSize, ptr, 0, 96) };
+    let scale = if at_96.is_ok() {
+        1.0
+    } else {
+        let ok = unsafe {
+            SystemParametersInfoW(
+                SPI_GETNONCLIENTMETRICS,
+                ncm.cbSize,
+                ptr,
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            )
+        };
+        if ok.is_err() {
+            return None;
+        }
+        unsafe { GetDpiForSystem() }.max(96) as f32 / 96.0
     };
-    if ok.is_err() {
-        return None;
-    }
     let h = ncm.lfMessageFont.lfHeight;
-    let px = if h < 0 { (-h) as f32 } else { h as f32 };
+    let px = h.unsigned_abs() as f32 / scale;
     if px > 0.0 {
         Some(px)
     } else {

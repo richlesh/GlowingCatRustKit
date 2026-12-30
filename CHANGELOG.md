@@ -2,6 +2,18 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.12.0 (2026-12-30)
+
+- `sys_colors::system_font_size()` on Windows reads the UI font at 96 DPI
+  (`SystemParametersInfoForDpi`), so it is in logical pixels like the rest
+  of Slint. It used to be at the system DPI, and the display scale was then
+  applied twice (a 9 pt font at 150% came out at 27 physical pixels).
+- The "System" font size is kept between `SYSTEM_FONT_MIN_PX` (11) and
+  `SYSTEM_FONT_MAX_PX` (14), so a very large desktop font doesn't overflow
+  the layouts.
+
+Nothing to change to upgrade.
+
 ## 2.11.0 (2026-12-29)
 
 - `AboutDialog` and `SplashDialog` grow with the font size: the card is
