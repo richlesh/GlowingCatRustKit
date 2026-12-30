@@ -2,6 +2,15 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.11.0 (2026-12-29)
+
+- `AboutDialog` and `SplashDialog` grow with the font size: the card is
+  `max(280px, 22rem)` wide, the donation text wraps at `max(200px, 16rem)`
+  and the icon is `max(96px, 7rem)`. At the old sizes larger or wider fonts
+  (Linux) ran the "Donate at Glowing Cat Software" link past the card's edges.
+
+Nothing to change to upgrade.
+
 ## 2.10.0 (2026-12-29)
 
 - `AboutDialog`: for unlicensed users it now shows the splash's donation
