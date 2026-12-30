@@ -19,7 +19,8 @@
 import { Button, ComboBox, VerticalBox, HorizontalBox } from "std-widgets.slint";
 import { Theme, Hyperlink, DialogScrim, ClipField } from "theme.slint";
 
-// About: icon, name, version, credits, links, and a thank-you for licensed users.
+// About: icon, name, version, credits, links, and a thank-you for licensed
+// users or the donation message and link (as on the splash) for unlicensed ones.
 export component AboutDialog inherits DialogScrim {
     in property <string> app-name;
     in property <string> version;
@@ -66,6 +67,23 @@ export component AboutDialog inherits DialogScrim {
                 color: Theme.text;
                 font-weight: 700;
                 horizontal-alignment: center;
+            }
+            // Unlicensed: the same donation message and link as the splash.
+            if !root.licensed: HorizontalBox {
+                padding: 0px;
+                alignment: center;
+                Text {
+                    text: "If you enjoy using this product please consider donating to help fund this and other open source projects.";
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                    max-width: 200px;
+                }
+            }
+            if !root.licensed: Hyperlink {
+                text: "Donate at Glowing Cat Software";
+                url: root.website;
+                open-url(u) => { root.open-url(u); }
             }
             HorizontalBox {
                 padding: 0px;

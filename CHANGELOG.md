@@ -2,6 +2,15 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.10.0 (2026-12-29)
+
+- `AboutDialog`: for unlicensed users it now shows the splash's donation
+  message ("If you enjoy using this product please consider donating…") and
+  the "Donate at Glowing Cat Software" link to `website`. Licensed users still
+  see the thank-you instead.
+
+Nothing to change to upgrade.
+
 ## 2.9.0 (2026-12-23)
 
 - `ai::endpoint_for_service(current, anthropic)`: for an app with its own

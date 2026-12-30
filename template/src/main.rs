@@ -258,6 +258,8 @@ mod tests {
             &w,
             "Thank you for donating to\nGlowing Cat Software!"
         ));
+        // Unlicensed: the splash's donation message and link.
+        assert!(shown(&w, "Donate at Glowing Cat Software"));
         press(&w, "OK");
         assert!(!w.get_show_about());
     }
@@ -298,6 +300,7 @@ mod tests {
             &w,
             "Thank you for donating to\nGlowing Cat Software!"
         ));
+        assert!(!shown(&w, "Donate at Glowing Cat Software"));
     }
 
     #[test]
