@@ -312,7 +312,7 @@ jobs:
         run: |
           mkdir -p dist
           cargo generate-rpm -p "$CRATE_DIR" --target ${{ matrix.target }} \
-            --output "dist/$SLUG-${{ matrix.target }}.rpm"
+            --output "dist/$SLUG-$VERSION-${{ matrix.target }}.rpm"
 
       - name: Archive Linux binaries
         if: matrix.linux_pkg == true
@@ -321,7 +321,7 @@ jobs:
           CLI: ${{ needs.meta.outputs.cli }}
         run: |
           cd target/${{ matrix.target }}/release
-          tar czf "$GITHUB_WORKSPACE/dist/$SLUG-${{ matrix.target }}.tar.gz" "$GUI_BIN" ${CLI:+"$CLI"}
+          tar czf "$GITHUB_WORKSPACE/dist/$SLUG-$VERSION-${{ matrix.target }}.tar.gz" "$GUI_BIN" ${CLI:+"$CLI"}
 
       # ---- macOS: signed .app inside a .dmg, then notarized ----
       # (No loose macOS binaries: Gatekeeper quarantines them.)
@@ -335,6 +335,16 @@ jobs:
           # Only the .dmg ships; the unpacked bundle would be uploaded as
           # loose files.
           rm -rf "dist/$NAME.app"
+          # Put the version in the name, after the app's name
+          # (<Name>-<target>.dmg becomes <Name>-<version>-<target>.dmg).
+          for f in dist/*.dmg; do
+            base="$(basename "$f")"
+            case "$base" in
+              *"$VERSION"*) ;;
+              "$NAME"-*) mv "$f" "dist/$NAME-$VERSION-${base#"$NAME"-}" ;;
+              *) mv "$f" "dist/${base%.dmg}-$VERSION.dmg" ;;
+            esac
+          done
 
       - name: Sign DMG + notarize + staple (macOS)
         if: runner.os == 'macOS' && env.APPLE_CERTIFICATE_BASE64 != ''
@@ -395,7 +405,8 @@ jobs:
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      # The app's .iss writes <Name>-<arch>-Setup.exe next to itself.
+      # The app's .iss writes <Name>-<arch>-Setup.exe next to itself; it
+      # ships as <Name>-<version>-<arch>-Setup.exe.
       - name: Build installer (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -413,7 +424,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $setup = Join-Path (Split-Path $env:ISS) "$env:NAME-$arch-Setup.exe"
-          Copy-Item $setup "dist/"
+          Copy-Item $setup "dist/$env:NAME-$env:VERSION-$arch-Setup.exe"
 
       - name: Sign installer (Windows)
         if: runner.os == 'Windows' && env.AZURE_CLIENT_ID != ''

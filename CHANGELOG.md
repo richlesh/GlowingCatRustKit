@@ -2,6 +2,17 @@
 
 Each entry says what an app has to change to move to that version.
 
+## 2.13.0 (2026-12-30)
+
+- The release workflow puts the version in every package's file name, as
+  cargo-deb already did for the `.deb`: `<Name>-<version>-<target>.dmg`,
+  `<Name>-<version>-<arch>-Setup.exe`, `<slug>-<version>-<target>.rpm` and
+  `<slug>-<version>-<target>.tar.gz`. A `dmg_name` from the app's metadata
+  gets the version after it unless it already has it.
+
+Nothing to change to upgrade, unless something downloads the packages by
+their old names.
+
 ## 2.12.0 (2026-12-30)
 
 - `sys_colors::system_font_size()` on Windows reads the UI font at 96 DPI
